@@ -188,9 +188,13 @@ webcam:
       false accepts and false rejects across cameras (IR and webcam), lighting,
       glasses, several people and attack types (photos, screens, look-alikes),
       from testers on many devices, not just the developer's laptop
-- [ ] End-to-end tests of signing in: PAM stack, socket activation, the real
-      greeter and retries on each supported Plasma and distribution, with a
-      fake camera (v4l2loopback feeding recorded frames) in the containers
+- [ ] End-to-end tests of signing in. Done (2026-11-30): with a v4l2loopback
+      camera fed a public-domain photo (fake-camera.sh; CI job "sign-in" on Arch,
+      Fedora 44 and Debian 13), the container test starts the service by socket
+      activation, runs Set Up through it, signs in through PAM's face stack,
+      refuses another face and locks after max_failures, and checks that hanging
+      up cancels Set Up. Left: the real greeter (login and lock screen) driving
+      PAM with retries, which needs a Plasma session in the container
 - [x] All-or-nothing settings save (2026-11-30): the helper checks every value
       first, snapshots config.ini, the PAM files (with kde-face) and kenningrc,
       and puts them all back, mode and owner included, if any write fails. The

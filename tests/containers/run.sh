@@ -12,6 +12,9 @@ cd "$(dirname "$0")/../.." || exit 1
 images=("$@")
 [[ ${#images[@]} -gt 0 ]] || images=(archlinux:latest debian:latest ubuntu:latest ubuntu:rolling fedora:latest)
 mkdir -p tests/containers/logs
+# A fake camera for the sign-in tests: see fake-camera.sh.
+camera=()
+[[ -n ${KENNING_CAMERA:-} ]] && camera=(--device "$KENNING_CAMERA" -e KENNING_CAMERA="$KENNING_CAMERA")
 # The first run of an image keeps its container, packages installed, as
 # kenning-test/<image>; later runs start from that and download nothing.
 # Remove them with: docker rmi $(docker images -q 'kenning-test/*')
@@ -21,10 +24,10 @@ for image in "${images[@]}"; do
     cached="kenning-test/$name"
     echo "== $image (log: $log)"
     if docker image inspect "$cached" > /dev/null 2>&1; then
-        docker run --rm -e KENNING_DEPS_INSTALLED=1 -v "$PWD:/src:ro" "$cached" bash /src/tests/containers/in-container.sh > "$log" 2>&1
+        docker run --rm "${camera[@]}" -e KENNING_DEPS_INSTALLED=1 -v "$PWD:/src:ro" "$cached" bash /src/tests/containers/in-container.sh > "$log" 2>&1
     else
         docker rm -f "kenning-test-$name" > /dev/null 2>&1
-        docker run --name "kenning-test-$name" -v "$PWD:/src:ro" "$image" bash /src/tests/containers/in-container.sh > "$log" 2>&1
+        docker run --name "kenning-test-$name" "${camera[@]}" -v "$PWD:/src:ro" "$image" bash /src/tests/containers/in-container.sh > "$log" 2>&1
         grep -q "^RESULT dependencies: PASS" "$log" && docker commit "kenning-test-$name" "$cached" > /dev/null
         docker rm "kenning-test-$name" > /dev/null
     fi
