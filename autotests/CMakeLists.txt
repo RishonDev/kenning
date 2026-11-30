@@ -24,7 +24,7 @@ kenning_add_tests(
 
 if(KENNING_BUILD_SETTINGS)
     kenning_add_tests(
-        TESTS settingsschematest
+        TESTS filesnapshottest settingsschematest
         LINK_LIBRARIES kenning_settings_common
     )
 endif()

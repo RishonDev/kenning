@@ -188,6 +188,8 @@ webcam:
 - [ ] End-to-end tests of signing in: PAM stack, socket activation, the real
       greeter and retries on each supported Plasma and distribution, with a
       fake camera (v4l2loopback feeding recorded frames) in the containers
-- [ ] All-or-nothing settings save: the helper writes config.ini, the PAM
-      files and kenningrc in turn and stops at the first error, which can leave
-      part of a save applied (reported as an error; Apply again finishes it)
+- [x] All-or-nothing settings save (2026-11-30): the helper checks every value
+      first, snapshots config.ini, the PAM files (with kde-face) and kenningrc,
+      and puts them all back, mode and owner included, if any write fails. The
+      error says nothing was changed, or names a file it couldn't put back.
+      Links and other non-plain files are never replaced by the undo
