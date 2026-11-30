@@ -6,7 +6,7 @@
 
 // The service (kenning daemon) owns the camera and the face models. One request per
 // connection: "<command> <user>\n" (compare, has-model, password-first or password-failed),
-// answered "<ExitCode>\n".
+// answered "<ExitCode>\n"; enrol, from root only, is answered as enrolprotocol.h says.
 // It answers only for root or the user's own account. Header-only, for pam_kenning.
 
 #include "config.h"
@@ -57,8 +57,8 @@ inline std::optional<Request> parseRequest(std::string_view text)
     return request;
 }
 
-// Returns the reply code, or -1 when the service can't be reached.
-inline int askService(const std::string &command, const std::string &user, int timeoutSeconds)
+// A connection with the request sent, or -1.
+inline int sendRequest(const std::string &command, const std::string &user, int timeoutSeconds)
 {
     const int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (fd < 0) {
@@ -70,14 +70,20 @@ inline int askService(const std::string &command, const std::string &user, int t
     timeval timeout{timeoutSeconds, 0};
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
     setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
-    if (connect(fd, reinterpret_cast<sockaddr *>(&address), sizeof(address)) != 0) {
+    const std::string request = command + ' ' + user + '\n';
+    if (connect(fd, reinterpret_cast<sockaddr *>(&address), sizeof(address)) != 0
+        || send(fd, request.data(), request.size(), MSG_NOSIGNAL) != ssize_t(request.size())) {
         close(fd);
         return -1;
     }
+    return fd;
+}
 
-    const std::string request = command + ' ' + user + '\n';
-    if (send(fd, request.data(), request.size(), MSG_NOSIGNAL) != ssize_t(request.size())) {
-        close(fd);
+// Returns the reply code, or -1 when the service can't be reached.
+inline int askService(const std::string &command, const std::string &user, int timeoutSeconds)
+{
+    const int fd = sendRequest(command, user, timeoutSeconds);
+    if (fd < 0) {
         return -1;
     }
     char reply[16] = {};
