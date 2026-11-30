@@ -82,11 +82,14 @@ webcam:
       add-on has edit sets for 6.3 and 6.6 beside 6.8, checked by loading the real
       greeter offscreen in CI (6.3.6, 6.6.6, 6.7.5, 6.8.2)
 - [ ] Login screen face unlock beyond Arch. Done: patches per Plasma Login
-      Manager version (login-manager/patches: 6.6 for Fedora 44's 6.6.4, 6.8),
-      and login-manager/apply.sh picks the newest that applies without fuzz.
+      Manager version (login-manager/patches: 6.6, 6.8), and
+      login-manager/apply.sh picks the newest that applies without fuzz. CI
+      (login-manager.yml, weekly too) unpacks each distribution's own source with
+      its patches and checks that one fits: on 2026-11-30, 6.8 fits Fedora 44's
+      and Arch's 6.8.3; Debian 13 and Ubuntu 26.04/26.10 don't ship it yet.
       Left: build plasma-login-manager-kenning for Fedora (and Debian/Ubuntu once
       they ship Plasma Login Manager), ideally by rebuilding the distribution's
-      own package with the patch; check in CI that a patch fits each one
+      own package with the patch
 - [x] Plug and play: install/upgrade drops pam_howdy lines once Howdy is gone,
       removal drops pam_kenning lines, and the first login after startup
       (uptime under 10 minutes) offers Set Up once if there is an IR camera
