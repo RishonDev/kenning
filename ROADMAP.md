@@ -123,10 +123,11 @@ webcam:
       request, the settings page as a KCM or part of Users
 - [x] kscreenlocker fix: a remembered method that has since been switched off
       crashed the lock screen until KWin gave up ("loginctl" screen): bug 528042,
-      merge request !387 with an autotest, merged into master on 2026-11-18 (after
-      6.8.3, so in the next feature release unless backported). Kenning keeps
+      merge request !387 with an autotest, merged into master on 2026-11-18 and
+      backported to Plasma/6.8 (8e02b58), released in 6.8.4 (2026-11-26). Only
+      6.8.0-6.8.3 crash: 6.7 and older have no Face method. Kenning keeps
       forgetting a remembered Face when it switches Face off until the oldest
-      supported Plasma has the fix.
+      supported 6.8 is 6.8.4.
 - [ ] kscreenlocker fixes to send: (2) a method started before its PAM worker
       is ready isn't retried until a key or mouse wakes the screen (the add-on
       retries for fingerprint; being fixed in !352).

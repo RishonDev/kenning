@@ -260,7 +260,7 @@ void FaceUnlockKcm::save()
         config->group(QStringLiteral("Authenticators")).writeEntry("Face", face);
         if (!face) {
             // A remembered method that is switched off crashes the lock screen (https://bugs.kde.org/528042).
-            // Fixed in kscreenlocker master (!387, after 6.8.3); needed while released Plasma lacks it.
+            // Fixed in kscreenlocker 6.8.4 (!387); needed for 6.8.0-6.8.3 (6.7 and older have no Face method).
             auto state = KSharedConfig::openStateConfig(QStringLiteral("kscreenlockerrc"));
             KConfigGroup greeter = state->group(QStringLiteral("Greeter"));
             if (greeter.readEntry("Authenticator") == QLatin1String("Face")) {
