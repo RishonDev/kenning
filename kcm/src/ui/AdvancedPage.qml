@@ -142,25 +142,26 @@ KCM.SimpleKCM {
         RowLayout {
             spacing: 0
             QQC2.CheckBox {
-                text: i18n("For sudo and administrator prompts outside a sign-in session")
-                // Unchecked means allowed, like the other "Don't use" boxes here.
-                checked: !settings["core/allow_outside_session"]
-                enabled: settings["core/abort_if_ssh"]
-                onToggled: kcm.setValue("core/allow_outside_session", !checked)
-            }
-            Kirigami.ContextualHelpButton {
-                toolTipText: i18n("On Plasma 6, terminals such as Konsole run outside a sign-in session, so with this checked sudo there asks for your password. Kenning can't tell them apart from a program started over SSH. The lock screen isn't affected.")
-            }
-        }
-        RowLayout {
-            spacing: 0
-            QQC2.CheckBox {
                 text: i18n("After a restart, until you sign in with your password")
                 checked: settings["core/password_after_boot"]
                 onToggled: kcm.setValue("core/password_after_boot", checked)
             }
             Kirigami.ContextualHelpButton {
                 toolTipText: i18n("Like a phone: if your computer is stolen while switched off, your face alone can't sign in. Once you have signed in with your password, face unlock works until the next restart, also after signing out.")
+            }
+        }
+        RowLayout {
+            Kirigami.FormData.label: i18n("Use:")
+            spacing: 0
+            QQC2.CheckBox {
+                text: i18n("For sudo and administrator prompts outside a sign-in session")
+                // Without "Don't use: Over SSH" nothing is refused here, so it shows as used.
+                checked: settings["core/allow_outside_session"] || !settings["core/abort_if_ssh"]
+                enabled: settings["core/abort_if_ssh"]
+                onToggled: kcm.setValue("core/allow_outside_session", checked)
+            }
+            Kirigami.ContextualHelpButton {
+                toolTipText: i18n("On Plasma 6, terminals such as Konsole run outside a sign-in session, so unless this is checked sudo there asks for your password. Kenning can't tell them apart from a program started over SSH. The lock screen isn't affected.")
             }
         }
 
