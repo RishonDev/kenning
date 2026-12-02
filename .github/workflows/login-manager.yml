@@ -1,0 +1,40 @@
+# SPDX-FileCopyrightText: 2026 Rishon Jonathan R
+# SPDX-License-Identifier: CC0-1.0
+#
+# Checks that a login manager patch fits each distribution's own Plasma Login Manager.
+# Weekly too: a distribution update can break the fit without a change here.
+name: Login manager patch
+
+on:
+  push:
+    paths:
+      - "login-manager/**"
+      - "kcm/src/ui/FaceScanIndicator.qml"
+      - "tests/containers/login-manager-patch.sh"
+      - ".github/workflows/login-manager.yml"
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fit:
+    name: ${{ matrix.image }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:13", "ubuntu:26.04", "ubuntu:26.10", "fedora:44", "archlinux:latest"]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Fit the patch to the distribution's source
+        run: |
+          set -o pipefail
+          docker run --rm -v "$PWD:/src:ro" "${{ matrix.image }}" bash /src/tests/containers/login-manager-patch.sh | tee test.log
+          if grep -q '^RESULT .*: FAIL' test.log; then
+              echo "::error::The login manager patch doesn't fit"
+              exit 1
+          fi

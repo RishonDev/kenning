@@ -29,6 +29,7 @@ target_compile_definitions(kenning-config INTERFACE
 add_library(kenning-engine STATIC
     src/config.h
     src/engine.cpp src/engine.h
+    src/enrolprotocol.cpp src/enrolprotocol.h
     src/facemodels.cpp src/facemodels.h
     src/failurelimiter.cpp src/failurelimiter.h
     src/headpose.cpp src/headpose.h

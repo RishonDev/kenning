@@ -343,7 +343,7 @@ KCM.SimpleKCM {
                 switch (page.step) {
                 case "countdown": return i18n("Starting in %1…", page.countdown);
                 case "capturing": return page.instruction || i18n("Look straight at the camera");
-                case "done": return page.improving ? i18n("Recognition improved") : i18n("All set!");
+                case "done": return page.improving ? i18n("Recognition improved") : i18n("You're set up");
                 case "failed": return i18n("That didn't work");
                 default: return page.improving ? i18n("Ready to add another look?") : i18n("Ready to scan your face?");
                 }

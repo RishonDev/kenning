@@ -58,11 +58,11 @@ KCM.GridViewKCM {
         thumbnailAvailable: true
         thumbnail: Rectangle {
             anchors.fill: parent
-            color: "#1b1e20"
-            clip: true
-
+            // Dark like the lock screen, in the user's colour scheme.
             Kirigami.Theme.inherit: false
             Kirigami.Theme.colorSet: Kirigami.Theme.Complementary
+            color: Kirigami.Theme.backgroundColor
+            clip: true
 
             FaceScanIndicator {
                 anchors.centerIn: parent
@@ -87,16 +87,10 @@ KCM.GridViewKCM {
         }
     }
 
-    footer: RowLayout {
-        Kirigami.Icon {
-            source: "dialog-information"
-            Layout.preferredWidth: Kirigami.Units.iconSizes.small
-            Layout.preferredHeight: Layout.preferredWidth
-        }
-        QQC2.Label {
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            text: i18n("Themes run on the login and lock screens; only install ones you trust.")
-        }
+    footer: Kirigami.InlineMessage {
+        position: Kirigami.InlineMessage.Position.Footer
+        type: Kirigami.MessageType.Information
+        visible: true
+        text: i18n("Themes run on the login and lock screens; only install ones you trust.")
     }
 }

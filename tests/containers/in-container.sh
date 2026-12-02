@@ -3,9 +3,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Builds and tests Kenning inside a distribution container (see run.sh). The
-# source is mounted read-only at /src. No camera: covers building, loading the
-# networks with the distribution's OpenCV, the service protocol and access rules,
-# the PAM module and pam-tidy. Prints "RESULT <test>: PASS|FAIL|SKIP <detail>".
+# source is mounted read-only at /src. Covers building, loading the networks with
+# the distribution's OpenCV, the service protocol and access rules, the PAM module
+# and pam-tidy; with KENNING_CAMERA (fake-camera.sh), also Set Up and signing in. Prints "RESULT <test>: PASS|FAIL|SKIP <detail>".
 set -u
 
 result() { echo "RESULT $1: $2${3:+ ($3)}"; }
@@ -23,13 +23,13 @@ debian | ubuntu)
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq && apt-get install -y -qq --no-install-recommends \
         build-essential cmake extra-cmake-modules pkg-config gettext python3 \
-        qt6-base-dev qt6-declarative-dev libopencv-dev libpam0g-dev libsystemd-dev libarchive-dev \
+        qt6-base-dev qt6-declarative-dev libopencv-dev libpam0g-dev libsystemd-dev systemd libarchive-dev \
         libkf6auth-dev libkf6config-dev libkf6coreaddons-dev libkf6i18n-dev libkf6kcmutils-dev libkirigami-dev \
         > /tmp/deps.log 2>&1
     ;;
 fedora)
     dnf install -y -q --setopt=install_weak_deps=False gcc-c++ cmake extra-cmake-modules pkgconf gettext python3 util-linux \
-        qt6-qtbase-devel qt6-qtdeclarative-devel opencv-devel pam-devel systemd-devel libarchive-devel \
+        qt6-qtbase-devel qt6-qtdeclarative-devel opencv-devel pam-devel systemd systemd-devel libarchive-devel \
         kf6-kauth-devel kf6-kconfig-devel kf6-kcoreaddons-devel kf6-ki18n-devel kf6-kcmutils-devel kf6-kirigami-devel \
         > /tmp/deps.log 2>&1
     ;;
@@ -245,6 +245,74 @@ else
     kill $daemon 2>/dev/null
 fi
 
+# --- signing in with a camera -------------------------------------------------------
+# With a fake camera from the host (fake-camera.sh): the service started by socket
+# activation, Set Up through the service, and PAM's face stack against a real picture.
+if [[ -z ${KENNING_CAMERA:-} ]]; then
+    result "sign-in with a camera" SKIP "no KENNING_CAMERA; see fake-camera.sh"
+elif [[ ! -c $KENNING_CAMERA || ! -x /tmp/pamtries ]] || ! id kt > /dev/null 2>&1; then
+    result "sign-in with a camera" SKIP "no camera device, PAM harness or test user"
+else
+    kill $daemon 2> /dev/null; wait $daemon 2> /dev/null
+    id kenning > /dev/null 2>&1 || useradd -r -M -s /usr/sbin/nologin kenning 2> /dev/null || useradd -r kenning
+    sed -i -e "s|^device_path *=.*|device_path = $KENNING_CAMERA|" -e 's/^colour *=.*/colour = true/' \
+        -e 's/^abort_if_lid_closed *=.*/abort_if_lid_closed = false/' -e 's/^password_after_boot *=.*/password_after_boot = false/' \
+        -e 's/^max_failures *=.*/max_failures = 2/' -e 's/^max_password_failures *=.*/max_password_failures = 0/' \
+        -e 's/^disabled *=.*/disabled = false/' $T/etc/config.ini
+    rm -f $T/k.sock /run/kenning/failures /run/kenning/signed-in $T/etc/models/*.dat
+    if command -v systemd-socket-activate > /dev/null; then
+        systemd-socket-activate -l $T/k.sock $K daemon 2> /tmp/activated.log & daemon=$!
+        how="socket-activated"
+    else
+        $K daemon 2> /tmp/activated.log & daemon=$!
+        how="started by hand: no systemd-socket-activate"
+    fi
+    sleep 1
+    check "camera: service answers ($how)" 10 "$(ask root $'has-model kt\n')"
+
+    out=$($K -U kt add Astronaut 2>&1)
+    if [[ $? -eq 0 && $out == *"Face model saved"* ]]; then
+        encodings=$(python3 -I -c "import json, sys; m = json.load(open(sys.argv[1])); print(len(m[0]['data']))" $T/etc/models/kt.dat 2> /dev/null)
+        result "camera: Set Up through the service" PASS "${encodings:-?} encodings; $(grep -c Skipped <<< "$out") turns skipped (a still picture)"
+    else
+        result "camera: Set Up through the service" FAIL "$(tail -3 <<< "$out" | tr '\n' ' ')"
+    fi
+    [[ $(stat -c %U $T/etc/models/kt.dat 2> /dev/null) == kenning ]] &&
+        result "camera: model belongs to the service user" PASS || result "camera: model belongs to the service user" FAIL
+
+    /tmp/pamtries $T/pam kenning-face kt '' 1
+    check "camera: face sign-in (PAM)" 0 $?
+
+    # Someone else's face model: the picture is seen and not recognized, which counts.
+    python3 -I -c "
+import json, random
+v = [random.gauss(0, 1) for _ in range(128)]; n = sum(x * x for x in v) ** 0.5
+print(json.dumps([{'id': 0, 'label': 'other', 'time': 0, 'data': [[x / n for x in v]]}]))" > $T/etc/models/root.dat
+    /tmp/pamtries $T/pam kenning-face root '' 1
+    check "camera: wrong face refused" 1 $?
+    /tmp/pamtries $T/pam kenning-face root '' 1
+    check "camera: locked after max_failures" 14 "$(ask root $'has-model root\n')"
+
+    # Hanging up during Set Up stops the scan; the service carries on.
+    out=$(python3 -I - "$T/k.sock" <<'PY'
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX); s.settimeout(30); s.connect(sys.argv[1])
+s.sendall(b"enrol kt\n")
+first = s.makefile().readline().strip()
+s.close(); start = time.monotonic()
+s = socket.socket(socket.AF_UNIX); s.settimeout(30); s.connect(sys.argv[1])
+s.sendall(b"has-model kt\n"); reply = s.recv(16).decode().strip()
+print(f"{first[:1]} {reply} {time.monotonic() - start:.1f}")
+PY
+)
+    read -r first reply waited <<< "$out"
+    [[ $first == p && $reply == 0 ]] && python3 -c "import sys; sys.exit(0 if $waited < 3 else 1)" 2> /dev/null &&
+        result "camera: hanging up cancels Set Up" PASS "next answer after ${waited}s" ||
+        result "camera: hanging up cancels Set Up" FAIL "got '${out}'"
+    kill $daemon 2> /dev/null; wait $daemon 2> /dev/null
+    rm -f $T/etc/models/*.dat
+fi
+
 # --- pam-tidy against this distribution's PAM layout --------------------------------
 mkdir -p /tmp/pamcopy /tmp/kdir/models
 cp -a /etc/pam.d/. /tmp/pamcopy/ 2>/dev/null
@@ -281,4 +349,24 @@ printf '#%%PAM-1.0\nsession required pam_limits.so\n' > /tmp/pamdeb/kde-noauth
 PAM_DIR=/tmp/pamdeb LOCKSCREEN_DIR=/nonexistent bash /src/packaging/pam-tidy lockscreen on > /dev/null 2>&1
 [[ $(grep -v '^#' /tmp/pamdeb/kde | sed -n 2p) == *pam_kenning.so* && $(grep -v '^#' /tmp/pamdeb/kde | sed -n 3p) == "@include common-auth" ]] &&
     result "pam-tidy: before @include common-auth" PASS || result "pam-tidy: before @include common-auth" FAIL "$(tr '\n' '|' < /tmp/pamdeb/kde)"
+# Plasma 6.8's Face method: kde-face is built from kde-fingerprint, which names pam_fprintd.so
+# (Arch) or reaches it through a substack of fingerprint-auth (Fedora's authselect layout).
+rm -rf /tmp/pamface && mkdir -p /tmp/pamface/ls /tmp/pamface/arch /tmp/pamface/fedora /tmp/pamface/vendor
+echo AuthenticatorModel > /tmp/pamface/ls/LockScreenUi.qml
+echo kde-face > /tmp/pamface/greeter
+printf '#%%PAM-1.0\nauth requisite pam_nologin.so\n-auth required pam_fprintd.so\nauth required pam_env.so\naccount include system-local-login\n' > /tmp/pamface/arch/kde-fingerprint
+printf '#%%PAM-1.0\nauth substack fingerprint-auth\nauth include postlogin\naccount include fingerprint-auth\nsession include postlogin\n' > /tmp/pamface/fedora/kde-fingerprint
+for layout in arch fedora; do
+    printf 'auth include system-auth\n' > /tmp/pamface/$layout/kde
+    PAM_DIR=/tmp/pamface/$layout VENDOR_PAM_DIR=/tmp/pamface/vendor LOCKSCREEN_DIR=/tmp/pamface/ls GREETER=/tmp/pamface/greeter \
+        bash /src/packaging/pam-tidy lockscreen on > /dev/null 2>&1
+    face=$(grep -v '^#' /tmp/pamface/$layout/kde-face 2> /dev/null | awk '{ print $NF }' | tr '\n' ' ')
+    case $layout in
+    arch) expected="pam_nologin.so pam_kenning.so pam_deny.so pam_env.so system-local-login " ;;
+    fedora) expected="pam_kenning.so pam_deny.so postlogin fingerprint-auth postlogin " ;;
+    esac
+    [[ $face == "$expected" ]] && ! grep -q pam_kenning.so /tmp/pamface/$layout/kde &&
+        result "pam-tidy: kde-face from $layout's kde-fingerprint" PASS ||
+        result "pam-tidy: kde-face from $layout's kde-fingerprint" FAIL "got '$face'"
+done
 echo "   PAM files here: $(ls /etc/pam.d | tr '\n' ' ')"

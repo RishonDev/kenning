@@ -4,6 +4,7 @@
 */
 #include "faceunlockhelper.h"
 #include "camerafinder.h"
+#include "filesnapshot.h"
 #include "lockscreenstate.h"
 #include "paths.h"
 #include "settingsschema.h"
@@ -343,38 +344,51 @@ ActionReply FaceUnlockHelper::remove(const QVariantMap &args)
 
 ActionReply FaceUnlockHelper::save(const QVariantMap &args)
 {
+    // Everything is checked before anything is written.
     const QVariantMap engine = args.value(QStringLiteral("engine")).toMap();
-    QVariantMap accepted;
     for (auto it = engine.cbegin(); it != engine.cend(); ++it) {
         const auto setting = FaceUnlock::engineSetting(it.key());
         if (!setting || !setting->accepts(it.value().toString())) {
             return failure(QStringLiteral("Rejected engine setting %1").arg(it.key()));
         }
-        accepted.insert(it.key(), it.value());
     }
-    if (!accepted.isEmpty() && !updateEngineConfig(accepted)) {
-        return failure(QStringLiteral("Could not write %1").arg(FaceUnlock::engineConfigPath));
-    }
-
-    const QVariantMap pam = args.value(QStringLiteral("pam")).toMap();
-    for (const auto &service : FaceUnlock::pamServices()) {
-        if (pam.contains(service.id) && !setPamFace(service, pam.value(service.id).toBool())) {
-            return failure(QStringLiteral("Could not update %1").arg(service.path));
+    const QVariantMap system = args.value(QStringLiteral("system")).toMap();
+    for (auto it = system.cbegin(); it != system.cend(); ++it) {
+        const auto setting = FaceUnlock::systemSetting(it.key());
+        if (!setting || !setting->accepts(it.value().toString())) {
+            return failure(QStringLiteral("Rejected setting %1").arg(it.key()));
         }
     }
+    const QVariantMap pam = args.value(QStringLiteral("pam")).toMap();
 
-    const QVariantMap system = args.value(QStringLiteral("system")).toMap();
+    // pam-tidy's lock screen switch writes kde-face or kde.
+    QStringList touched{FaceUnlock::engineConfigPath, FaceUnlock::systemConfigPath, QStringLiteral("/etc/pam.d/kde-face")};
+    for (const auto &service : FaceUnlock::pamServices()) {
+        touched.append(service.path);
+    }
+    const FaceUnlock::FileSnapshot before(touched);
+    const auto undo = [&before](const QString &error) {
+        const QStringList left = before.restore();
+        return failure(left.isEmpty() ? error + QStringLiteral("; nothing was changed")
+                                      : error + QStringLiteral("; could not put back %1").arg(left.join(QStringLiteral(", "))));
+    };
+
+    if (!engine.isEmpty() && !updateEngineConfig(engine)) {
+        return undo(QStringLiteral("Could not write %1").arg(FaceUnlock::engineConfigPath));
+    }
+    for (const auto &service : FaceUnlock::pamServices()) {
+        if (pam.contains(service.id) && !setPamFace(service, pam.value(service.id).toBool())) {
+            return undo(QStringLiteral("Could not update %1").arg(service.path));
+        }
+    }
     if (!system.isEmpty()) {
         KConfig config(FaceUnlock::systemConfigPath, KConfig::SimpleConfig);
         for (auto it = system.cbegin(); it != system.cend(); ++it) {
             const auto setting = FaceUnlock::systemSetting(it.key());
-            if (!setting || !setting->accepts(it.value().toString())) {
-                return failure(QStringLiteral("Rejected setting %1").arg(it.key()));
-            }
             config.group(setting->group).writeEntry(setting->key, it.value().toString());
         }
         if (!config.sync() || !QFile::setPermissions(FaceUnlock::systemConfigPath, standardPermissions)) {
-            return failure(QStringLiteral("Could not write %1").arg(FaceUnlock::systemConfigPath));
+            return undo(QStringLiteral("Could not write %1").arg(FaceUnlock::systemConfigPath));
         }
     }
 

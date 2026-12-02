@@ -18,13 +18,13 @@ kenning_add_tests(
     LINK_LIBRARIES kenning-config Qt6::Core
 )
 kenning_add_tests(
-    TESTS facemodelstest failurelimitertest headposetest lightingtest
+    TESTS enrolprotocoltest facemodelstest failurelimitertest headposetest lightingtest
     LINK_LIBRARIES kenning-engine
 )
 
 if(KENNING_BUILD_SETTINGS)
     kenning_add_tests(
-        TESTS settingsschematest
+        TESTS filesnapshottest settingsschematest
         LINK_LIBRARIES kenning_settings_common
     )
 endif()

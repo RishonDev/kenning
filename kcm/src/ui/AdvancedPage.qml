@@ -58,8 +58,9 @@ KCM.SimpleKCM {
             QQC2.Slider {
                 id: certainty
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 10
-                from: 4
-                to: 8
+                // Cosine similarity 0.7 to 0.3; OpenCV's SFace sample accepts 0.363 (6.37).
+                from: 3
+                to: 7
                 stepSize: 0.1
                 value: settings["video/certainty"]
                 onMoved: kcm.setValue("video/certainty", Math.round(value * 10) / 10)
@@ -122,45 +123,52 @@ KCM.SimpleKCM {
             Kirigami.FormData.isSection: true
         }
 
+        // Ticked means face unlock works there; all are off by default.
         RowLayout {
-            Kirigami.FormData.label: i18n("Don't use:")
+            Kirigami.FormData.label: i18n("Also use:")
             spacing: 0
             QQC2.CheckBox {
                 text: i18n("When the lid is closed")
-                checked: settings["core/abort_if_lid_closed"]
-                onToggled: kcm.setValue("core/abort_if_lid_closed", checked)
+                checked: !settings["core/abort_if_lid_closed"]
+                onToggled: kcm.setValue("core/abort_if_lid_closed", !checked)
             }
             Kirigami.ContextualHelpButton {
                 toolTipText: i18n("With the lid closed the camera can't see anyone, so every sign-in would wait for face recognition to give up before asking for the password.")
             }
         }
-        QQC2.CheckBox {
-            text: i18n("Over SSH")
-            checked: settings["core/abort_if_ssh"]
-            onToggled: kcm.setValue("core/abort_if_ssh", checked)
+        RowLayout {
+            spacing: 0
+            QQC2.CheckBox {
+                text: i18n("Over SSH")
+                checked: !settings["core/abort_if_ssh"]
+                onToggled: kcm.setValue("core/abort_if_ssh", !checked)
+            }
+            Kirigami.ContextualHelpButton {
+                toolTipText: i18n("Over SSH the person signing in is somewhere else, but the camera looks at whoever is in front of this computer, so anyone sitting here could approve a remote sudo. Unless this is checked, sudo and sign-ins over SSH skip face recognition and ask for the password.")
+            }
         }
         RowLayout {
             spacing: 0
             QQC2.CheckBox {
                 text: i18n("For sudo and administrator prompts outside a sign-in session")
-                // Unchecked means allowed, like the other "Don't use" boxes here.
-                checked: !settings["core/allow_outside_session"]
+                // Used over SSH means nothing is refused here, so it shows as used.
+                checked: settings["core/allow_outside_session"] || !settings["core/abort_if_ssh"]
                 enabled: settings["core/abort_if_ssh"]
-                onToggled: kcm.setValue("core/allow_outside_session", !checked)
+                onToggled: kcm.setValue("core/allow_outside_session", checked)
             }
             Kirigami.ContextualHelpButton {
-                toolTipText: i18n("On Plasma 6, terminals such as Konsole run outside a sign-in session, so with this checked sudo there asks for your password. Kenning can't tell them apart from a program started over SSH. The lock screen isn't affected.")
+                toolTipText: i18n("On Plasma 6, terminals such as Konsole run outside a sign-in session, so unless this is checked sudo there asks for your password. Kenning can't tell them apart from a program started over SSH. The lock screen isn't affected.")
             }
         }
         RowLayout {
             spacing: 0
             QQC2.CheckBox {
-                text: i18n("After a restart, until you sign in with your password")
-                checked: settings["core/password_after_boot"]
-                onToggled: kcm.setValue("core/password_after_boot", checked)
+                text: i18n("Right after a restart, before you sign in with your password")
+                checked: !settings["core/password_after_boot"]
+                onToggled: kcm.setValue("core/password_after_boot", !checked)
             }
             Kirigami.ContextualHelpButton {
-                toolTipText: i18n("Like a phone: if your computer is stolen while switched off, your face alone can't sign in. Once you have signed in with your password, face unlock works until the next restart, also after signing out.")
+                toolTipText: i18n("Unless this is checked, it works like a phone: if your computer is stolen while switched off, your face alone can't sign in. Once you have signed in with your password, face unlock works until the next restart, also after signing out.")
             }
         }
 
@@ -177,7 +185,7 @@ KCM.SimpleKCM {
             text: kcm.devicePath
             elide: Text.ElideMiddle
             Layout.maximumWidth: Kirigami.Units.gridUnit * 16
-            opacity: 0.7
+            color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.textColor, Kirigami.Theme.backgroundColor, 0.25)
             font: Kirigami.Theme.smallFont
 
             QQC2.ToolTip.text: kcm.devicePath

@@ -82,11 +82,14 @@ webcam:
       add-on has edit sets for 6.3 and 6.6 beside 6.8, checked by loading the real
       greeter offscreen in CI (6.3.6, 6.6.6, 6.7.5, 6.8.2)
 - [ ] Login screen face unlock beyond Arch. Done: patches per Plasma Login
-      Manager version (login-manager/patches: 6.6 for Fedora 44's 6.6.4, 6.8),
-      and login-manager/apply.sh picks the newest that applies without fuzz.
+      Manager version (login-manager/patches: 6.6, 6.8), and
+      login-manager/apply.sh picks the newest that applies without fuzz. CI
+      (login-manager.yml, weekly too) unpacks each distribution's own source with
+      its patches and checks that one fits: on 2026-11-30, 6.8 fits Fedora 44's
+      and Arch's 6.8.3; Debian 13 and Ubuntu 26.04/26.10 don't ship it yet.
       Left: build plasma-login-manager-kenning for Fedora (and Debian/Ubuntu once
       they ship Plasma Login Manager), ideally by rebuilding the distribution's
-      own package with the patch; check in CI that a patch fits each one
+      own package with the patch
 - [x] Plug and play: install/upgrade drops pam_howdy lines once Howdy is gone,
       removal drops pam_kenning lines, and the first login after startup
       (uptime under 10 minutes) offers Set Up once if there is an IR camera
@@ -120,10 +123,11 @@ webcam:
       request, the settings page as a KCM or part of Users
 - [x] kscreenlocker fix: a remembered method that has since been switched off
       crashed the lock screen until KWin gave up ("loginctl" screen): bug 528042,
-      merge request !387 with an autotest, merged into master on 2026-11-18 (after
-      6.8.3, so in the next feature release unless backported). Kenning keeps
+      merge request !387 with an autotest, merged into master on 2026-11-18 and
+      backported to Plasma/6.8 (8e02b58), released in 6.8.4 (2026-11-26). Only
+      6.8.0-6.8.3 crash: 6.7 and older have no Face method. Kenning keeps
       forgetting a remembered Face when it switches Face off until the oldest
-      supported Plasma has the fix.
+      supported 6.8 is 6.8.4.
 - [ ] kscreenlocker fixes to send: (2) a method started before its PAM worker
       is ready isn't retried until a key or mouse wakes the screen (the add-on
       retries for fingerprint; being fixed in !352).
@@ -175,18 +179,25 @@ webcam:
       reboot does. No PAM changes: sudo and the lock screen always run inside a
       session. Autologin counts as signed in. Not yet: also asking again after
       48 hours without the password, as phones do
-- [ ] Set Up captures faces as root: the settings helper runs `kenning add`, so
-      OpenCV decodes camera frames with root rights during Set Up. Move capture
-      into the sandboxed service (an enrol request over the socket, root or the
-      user only), leaving the helper to start it and secure the saved model.
-      Found while writing docs/DESIGN.md (2026-11-01)
+- [x] Set Up captures faces in the sandboxed service (2026-11-30): `kenning add`
+      asks `enrol <user>` over the socket (root only; not authentication, so the
+      password-after-restart rule doesn't apply), the service streams progress
+      and the encodings back, and root checks and saves them. Hanging up cancels
+      the scan. Still as root: `sudo kenning test` and `kenning compare`, for
+      debugging by hand. Found while writing docs/DESIGN.md (2026-11-01)
 - [ ] Measured recognition accuracy before any stronger security claim:
       false accepts and false rejects across cameras (IR and webcam), lighting,
       glasses, several people and attack types (photos, screens, look-alikes),
       from testers on many devices, not just the developer's laptop
-- [ ] End-to-end tests of signing in: PAM stack, socket activation, the real
-      greeter and retries on each supported Plasma and distribution, with a
-      fake camera (v4l2loopback feeding recorded frames) in the containers
-- [ ] All-or-nothing settings save: the helper writes config.ini, the PAM
-      files and kenningrc in turn and stops at the first error, which can leave
-      part of a save applied (reported as an error; Apply again finishes it)
+- [ ] End-to-end tests of signing in. Done (2026-11-30): with a v4l2loopback
+      camera fed a public-domain photo (fake-camera.sh; CI job "sign-in" on Arch,
+      Fedora 44 and Debian 13), the container test starts the service by socket
+      activation, runs Set Up through it, signs in through PAM's face stack,
+      refuses another face and locks after max_failures, and checks that hanging
+      up cancels Set Up. Left: the real greeter (login and lock screen) driving
+      PAM with retries, which needs a Plasma session in the container
+- [x] All-or-nothing settings save (2026-11-30): the helper checks every value
+      first, snapshots config.ini, the PAM files (with kde-face) and kenningrc,
+      and puts them all back, mode and owner included, if any write fails. The
+      error says nothing was changed, or names a file it couldn't put back.
+      Links and other non-plain files are never replaced by the undo

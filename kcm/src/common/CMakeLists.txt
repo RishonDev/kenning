@@ -3,6 +3,7 @@
 
 add_library(kenning_settings_common STATIC
     camerafinder.cpp camerafinder.h
+    filesnapshot.cpp filesnapshot.h
     lockscreenstate.cpp lockscreenstate.h
     paths.h
     settingsschema.cpp settingsschema.h

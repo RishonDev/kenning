@@ -63,3 +63,39 @@ jobs:
 
       - name: Licence headers (REUSE)
         uses: fsfe/reuse-action@v5
+
+  sign-in:
+    name: Sign in with a fake camera (${{ matrix.image }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["archlinux:latest", "fedora:44", "debian:13"]
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Fake camera
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg v4l2loopback-dkms "linux-headers-$(uname -r)"
+          sudo modprobe v4l2loopback video_nr=42 card_label="Kenning test" exclusive_caps=1
+          # udev sets the device's mode once it has handled it; chmod before that is undone.
+          sudo udevadm settle
+          sudo chmod 666 /dev/video42
+          bash tests/containers/fake-camera.sh start /dev/video42
+
+      - name: Fetch the recognition networks
+        run: bash tests/containers/fetch-sources.sh
+
+      - name: Build, Set Up and sign in
+        run: |
+          KENNING_CAMERA=/dev/video42 bash tests/containers/run.sh "${{ matrix.image }}" | tee test.log
+          if grep -q '^RESULT .*: FAIL' test.log; then
+              echo "::error::Some checks failed"
+              exit 1
+          fi
+
+      - name: Log
+        if: failure()
+        run: cat tests/containers/logs/*.log

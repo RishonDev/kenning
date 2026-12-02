@@ -104,6 +104,11 @@ and both it and the files belong to `kenning`. Each holds the SFace feature vect
 - listing faces needs nothing and returns only labels and times, never the vectors;
 - adding or removing faces, changing settings and themes need an administrator password.
 
+Adding a face runs `kenning add`, which asks the service `enrol <user>` (root only).
+The service opens the camera and sends back progress lines and the feature vectors;
+`kenning add` checks each line strictly (128 finite numbers, at most 64 vectors) and
+saves the model. OpenCV never decodes camera frames as root.
+
 It validates every setting against a fixed list of keys and value ranges, and checks
 theme archives before unpacking: at most 64 MB, 1,000 files and 16 levels of
 folders, only plain files and folders (no links), and no absolute paths or `..`.
@@ -182,9 +187,9 @@ These are where review would help most.
   false rejects across people, cameras, glasses and lighting are unknown. The 6.0
   threshold (cosine similarity 0.4) is slightly stricter than the 0.363 in OpenCV's
   SFace sample, and was tested on one person.
-- **Set Up runs the engine as root.** The settings helper runs `kenning add` as root
-  to capture the face, so OpenCV handles camera frames with root rights during Set Up.
-  Moving capture into the sandboxed service would remove this.
+- **`sudo kenning test` and `kenning compare` run the engine as root**, so OpenCV
+  handles camera frames with root rights there. Set Up, the settings page's test and
+  sign-in all go through the sandboxed service; these two are for debugging by hand.
 - **Signed in at the computer and over SSH at once:** a program started from the SSH
   login outside any session still passes the "at the computer" rule for the lock screen,
   which only unlocks a session the SSH login can use already. `sudo` and administrator

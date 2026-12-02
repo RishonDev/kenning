@@ -6,6 +6,7 @@
 
 #include "daemon.h"
 #include "engine.h"
+#include "enrolprotocol.h"
 #include "failurelimiter.h"
 #include "service.h"
 #include "signedin.h"
@@ -243,6 +244,11 @@ public:
             return reply(client, Recognized);
         }
 
+        // Set Up, asked by root (kenning add), so camera frames are decoded here and not as root.
+        // Not authentication, so a restart's password-first rule doesn't apply.
+        if (request->command == "enrol") {
+            return peer.uid == 0 ? enrolFace(client) : reply(client, Aborted);
+        }
         if (needsPassword) {
             return reply(client, NeedsPassword);
         }
@@ -305,6 +311,36 @@ private:
             std::cerr << "kenning daemon: scan failed: " << error.what() << '\n';
             return Error;
         }
+    }
+
+    static void enrolFace(int client)
+    {
+        bool hungUp = false;
+        const auto sendLine = [client, &hungUp](const std::string &line) {
+            hungUp = hungUp || send(client, line.data(), line.size(), MSG_NOSIGNAL) != ssize_t(line.size());
+        };
+        std::vector<cv::Mat> encodings;
+        ScanResult result;
+        try {
+            result = enroll(
+                Config(),
+                encodings,
+                [&sendLine](const std::string &text) {
+                    sendLine(progressLine(text));
+                },
+                [client, &hungUp] {
+                    return hungUp || clientHungUp(client);
+                });
+        } catch (const std::exception &error) {
+            std::cerr << "kenning daemon: enrolment failed: " << error.what() << '\n';
+            result = {.code = Error, .message = "Failure, the scan stopped with an error"};
+        }
+        if (result.code == Recognized) {
+            for (const cv::Mat &feature : encodings) {
+                sendLine(encodingLine(feature));
+            }
+        }
+        sendLine(resultLine(result.code, result.message));
     }
 
     void restoreFailures()

@@ -35,18 +35,20 @@ KCM.ScrollViewKCM {
             hoverEnabled: false
             down: false
 
-            contentItem: RowLayout {
-                spacing: Kirigami.Units.largeSpacing
+            text: modelData.label
+            icon.name: "user-identity"
+            icon.width: Kirigami.Units.iconSizes.medium
+            icon.height: Kirigami.Units.iconSizes.medium
 
-                Kirigami.Icon {
-                    source: "user-identity"
-                    Layout.preferredWidth: Kirigami.Units.iconSizes.medium
-                    Layout.preferredHeight: Kirigami.Units.iconSizes.medium
-                }
-                KD.TitleSubtitle {
+            contentItem: RowLayout {
+                spacing: Kirigami.Units.smallSpacing
+
+                KD.IconTitleSubtitle {
                     Layout.fillWidth: true
-                    title: item.modelData.label
+                    icon: icon.fromControlsIcon(item.icon)
+                    title: item.text
                     subtitle: i18nc("@info face model date", "Added %1", item.modelData.added.toLocaleString(Qt.locale(), Locale.ShortFormat))
+                    font: item.font
                 }
                 QQC2.ToolButton {
                     icon.name: "edit-delete-remove"
@@ -80,7 +82,7 @@ KCM.ScrollViewKCM {
     footer: QQC2.Label {
         padding: Kirigami.Units.largeSpacing
         wrapMode: Text.WordWrap
-        opacity: 0.7
+        color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.textColor, Kirigami.Theme.backgroundColor, 0.25)
         text: i18n("Each look is a set of captures from straight ahead and a few angles. Add another for glasses on or off, a hat, or different lighting.")
     }
 }

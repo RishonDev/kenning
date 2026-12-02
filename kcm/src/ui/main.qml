@@ -177,7 +177,7 @@ KCM.SimpleKCM {
             }
             QQC2.Button {
                 visible: root.hasFaces && kcm.devicePath !== ""
-                icon.name: "dialog-ok-apply"
+                icon.name: "media-playback-start"
                 text: i18nc("@action:button", "Test")
                 enabled: !kcm.busy
                 onClicked: {
