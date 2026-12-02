@@ -349,4 +349,24 @@ printf '#%%PAM-1.0\nsession required pam_limits.so\n' > /tmp/pamdeb/kde-noauth
 PAM_DIR=/tmp/pamdeb LOCKSCREEN_DIR=/nonexistent bash /src/packaging/pam-tidy lockscreen on > /dev/null 2>&1
 [[ $(grep -v '^#' /tmp/pamdeb/kde | sed -n 2p) == *pam_kenning.so* && $(grep -v '^#' /tmp/pamdeb/kde | sed -n 3p) == "@include common-auth" ]] &&
     result "pam-tidy: before @include common-auth" PASS || result "pam-tidy: before @include common-auth" FAIL "$(tr '\n' '|' < /tmp/pamdeb/kde)"
+# Plasma 6.8's Face method: kde-face is built from kde-fingerprint, which names pam_fprintd.so
+# (Arch) or reaches it through a substack of fingerprint-auth (Fedora's authselect layout).
+rm -rf /tmp/pamface && mkdir -p /tmp/pamface/ls /tmp/pamface/arch /tmp/pamface/fedora /tmp/pamface/vendor
+echo AuthenticatorModel > /tmp/pamface/ls/LockScreenUi.qml
+echo kde-face > /tmp/pamface/greeter
+printf '#%%PAM-1.0\nauth requisite pam_nologin.so\n-auth required pam_fprintd.so\nauth required pam_env.so\naccount include system-local-login\n' > /tmp/pamface/arch/kde-fingerprint
+printf '#%%PAM-1.0\nauth substack fingerprint-auth\nauth include postlogin\naccount include fingerprint-auth\nsession include postlogin\n' > /tmp/pamface/fedora/kde-fingerprint
+for layout in arch fedora; do
+    printf 'auth include system-auth\n' > /tmp/pamface/$layout/kde
+    PAM_DIR=/tmp/pamface/$layout VENDOR_PAM_DIR=/tmp/pamface/vendor LOCKSCREEN_DIR=/tmp/pamface/ls GREETER=/tmp/pamface/greeter \
+        bash /src/packaging/pam-tidy lockscreen on > /dev/null 2>&1
+    face=$(grep -v '^#' /tmp/pamface/$layout/kde-face 2> /dev/null | awk '{ print $NF }' | tr '\n' ' ')
+    case $layout in
+    arch) expected="pam_nologin.so pam_kenning.so pam_deny.so pam_env.so system-local-login " ;;
+    fedora) expected="pam_kenning.so pam_deny.so postlogin fingerprint-auth postlogin " ;;
+    esac
+    [[ $face == "$expected" ]] && ! grep -q pam_kenning.so /tmp/pamface/$layout/kde &&
+        result "pam-tidy: kde-face from $layout's kde-fingerprint" PASS ||
+        result "pam-tidy: kde-face from $layout's kde-fingerprint" FAIL "got '$face'"
+done
 echo "   PAM files here: $(ls /etc/pam.d | tr '\n' ' ')"

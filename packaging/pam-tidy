@@ -78,10 +78,14 @@ add_to() { # service
     echo "  kenning: face unlock switched on in $file"
 }
 
+# The auth line that checks the fingerprint: pam_fprintd.so itself (Arch), or a substack or
+# include of fingerprint-auth that holds it (Fedora's authselect layout).
+fingerprint_line='$0 !~ /^[[:space:]]*#/ && (/pam_fprintd\.so/ || /^[[:space:]]*-?auth[[:space:]]+(substack|include)[[:space:]]+fingerprint-auth([[:space:]]|$)/)'
+
 fingerprint_service() {
     local file
     for file in "$pam_dir/kde-fingerprint" "$vendor_pam_dir/kde-fingerprint"; do
-        [[ -f $file ]] && uses "$file" pam_fprintd.so && echo "$file" && return 0
+        [[ -f $file ]] && awk "$fingerprint_line { found = 1 } END { exit !found }" "$file" && echo "$file" && return 0
     done
     return 1
 }
@@ -101,7 +105,8 @@ face_service_ours() {
     [[ -f $face_service ]] && grep -qF "$face_marker" "$face_service"
 }
 
-# kde-face is kde-fingerprint with pam_kenning.so in place of pam_fprintd.so, failing closed (pam_deny.so behind it).
+# kde-face is kde-fingerprint with pam_kenning.so in place of its fingerprint check, failing closed
+# (pam_deny.so behind it). Account, password and session lines stay the distribution's.
 write_face_service() {
     if [[ -e $face_service ]] && ! face_service_ours; then
         echo "  kenning: $face_service exists and isn't Kenning's; leaving it" >&2
@@ -110,9 +115,12 @@ write_face_service() {
     awk -v marker="$face_marker" '
         NR == 1 && /^#%PAM/ { print; print marker; next }
         NR == 1 { print marker }
-        $0 !~ /^[[:space:]]*#/ && /pam_fprintd\.so/ {
-            print "auth       [success=done default=die]  pam_kenning.so"
-            print "auth       required                    pam_deny.so"
+        '"$fingerprint_line"' {
+            if (!done) {
+                print "auth       [success=done default=die]  pam_kenning.so"
+                print "auth       required                    pam_deny.so"
+                done = 1
+            }
             next
         }
         { print }' "$(fingerprint_service)" > "$face_service.kenning-new"
