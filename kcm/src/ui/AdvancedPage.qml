@@ -58,8 +58,9 @@ KCM.SimpleKCM {
             QQC2.Slider {
                 id: certainty
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 10
-                from: 4
-                to: 8
+                // Cosine similarity 0.7 to 0.3; OpenCV's SFace sample accepts 0.363 (6.37).
+                from: 3
+                to: 7
                 stepSize: 0.1
                 value: settings["video/certainty"]
                 onMoved: kcm.setValue("video/certainty", Math.round(value * 10) / 10)
@@ -135,10 +136,16 @@ KCM.SimpleKCM {
                 toolTipText: i18n("With the lid closed the camera can't see anyone, so every sign-in would wait for face recognition to give up before asking for the password.")
             }
         }
-        QQC2.CheckBox {
-            text: i18n("Over SSH")
-            checked: !settings["core/abort_if_ssh"]
-            onToggled: kcm.setValue("core/abort_if_ssh", !checked)
+        RowLayout {
+            spacing: 0
+            QQC2.CheckBox {
+                text: i18n("Over SSH")
+                checked: !settings["core/abort_if_ssh"]
+                onToggled: kcm.setValue("core/abort_if_ssh", !checked)
+            }
+            Kirigami.ContextualHelpButton {
+                toolTipText: i18n("Over SSH the person signing in is somewhere else, but the camera looks at whoever is in front of this computer, so anyone sitting here could approve a remote sudo. Unless this is checked, sudo and sign-ins over SSH skip face recognition and ask for the password.")
+            }
         }
         RowLayout {
             spacing: 0
