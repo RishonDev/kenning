@@ -80,6 +80,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg v4l2loopback-dkms "linux-headers-$(uname -r)"
           sudo modprobe v4l2loopback video_nr=42 card_label="Kenning test" exclusive_caps=1
+          # udev sets the device's mode once it has handled it; chmod before that is undone.
+          sudo udevadm settle
           sudo chmod 666 /dev/video42
           bash tests/containers/fake-camera.sh start /dev/video42
 
