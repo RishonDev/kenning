@@ -25,23 +25,27 @@ debian | ubuntu)
         build-essential cmake extra-cmake-modules pkg-config gettext python3 \
         qt6-base-dev qt6-declarative-dev libopencv-dev libpam0g-dev libsystemd-dev systemd libarchive-dev \
         libkf6auth-dev libkf6config-dev libkf6coreaddons-dev libkf6i18n-dev libkf6kcmutils-dev libkirigami-dev \
+        libkf6dbusaddons-dev libkf6windowsystem-dev libpolkit-qt6-1-dev \
         > /tmp/deps.log 2>&1
     ;;
 fedora)
     dnf install -y -q --setopt=install_weak_deps=False gcc-c++ cmake extra-cmake-modules pkgconf gettext python3 util-linux \
         qt6-qtbase-devel qt6-qtdeclarative-devel opencv-devel pam-devel systemd systemd-devel libarchive-devel \
         kf6-kauth-devel kf6-kconfig-devel kf6-kcoreaddons-devel kf6-ki18n-devel kf6-kcmutils-devel kf6-kirigami-devel \
+        kf6-kdbusaddons-devel kf6-kwindowsystem-devel polkit-qt6-1-devel \
         > /tmp/deps.log 2>&1
     ;;
 opensuse-tumbleweed | opensuse*)
     zypper -n -q install -y --no-recommends gcc-c++ cmake kf6-extra-cmake-modules pkgconf gettext-tools python3 \
         qt6-base-devel qt6-declarative-devel opencv-devel pam-devel systemd-devel \
         kf6-kauth-devel kf6-kconfig-devel kf6-kcoreaddons-devel kf6-ki18n-devel kf6-kcmutils-devel kf6-kirigami-devel \
+        kf6-kdbusaddons-devel kf6-kwindowsystem-devel polkit-qt6-1-devel \
         > /tmp/deps.log 2>&1
     ;;
 arch)
     pacman -Syu --noconfirm --needed base-devel cmake extra-cmake-modules python \
         qt6-base qt6-declarative opencv pam systemd libarchive kauth kconfig kcoreaddons ki18n kcmutils kirigami \
+        kdbusaddons kwindowsystem polkit-qt6 \
         > /tmp/deps.log 2>&1
     ;;
 *)
@@ -131,8 +135,9 @@ chmod 666 $T/k.sock 2>/dev/null
 check() { # name expected actual
     [[ $3 == "$2" ]] && result "$1" PASS || result "$1" FAIL "expected $2, got $3"
 }
-# No login session here, as right after a restart: refused until a password sign-in.
-check "service: password first after a restart" 16 "$(ask root $'has-model root\n')"
+# No login session here, as right after a restart: refused until a password sign-in. (has-model
+# answers "no model" first, and root has none here.)
+check "service: password first after a restart" 16 "$(ask root $'password-first root\n')"
 check "service: login screen asks password-first" 16 "$(ask nobody $'password-first root\n')"
 check "service: password-first, unknown user" 12 "$(ask nobody $'password-first no-such-user\n')"
 sed -i 's/^password_after_boot *=.*/password_after_boot = false/' $T/etc/config.ini
@@ -297,7 +302,7 @@ print(json.dumps([{'id': 0, 'label': 'other', 'time': 0, 'data': [[x / n for x i
     out=$(python3 -I - "$T/k.sock" <<'PY'
 import socket, sys, time
 s = socket.socket(socket.AF_UNIX); s.settimeout(30); s.connect(sys.argv[1])
-s.sendall(b"enrol kt\n")
+s.sendall(b"enroll kt Hangup\n")
 first = s.makefile().readline().strip()
 s.close(); start = time.monotonic()
 s = socket.socket(socket.AF_UNIX); s.settimeout(30); s.connect(sys.argv[1])
@@ -306,7 +311,7 @@ print(f"{first[:1]} {reply} {time.monotonic() - start:.1f}")
 PY
 )
     read -r first reply waited <<< "$out"
-    [[ $first == p && $reply == 0 ]] && python3 -c "import sys; sys.exit(0 if $waited < 3 else 1)" 2> /dev/null &&
+    [[ $first == '#' && $reply == 0 ]] && python3 -c "import sys; sys.exit(0 if $waited < 3 else 1)" 2> /dev/null &&
         result "camera: hanging up cancels Set Up" PASS "next answer after ${waited}s" ||
         result "camera: hanging up cancels Set Up" FAIL "got '${out}'"
     kill $daemon 2> /dev/null; wait $daemon 2> /dev/null
