@@ -1,3 +1,22 @@
+kenning (1.1.0-1) unstable; urgency=medium
+
+  * Fingerprint unlock through fprintd: a lock screen method, a sign-in
+    button and sudo
+  * Kenning's own administrator dialog offers Face and Fingerprint, and falls
+    back to Plasma's when switched off
+  * Security: face grants for the administrator dialog follow the same
+    outside-session rule as sudo
+  * Set Up runs inside the sandboxed service, which saves the face model
+    itself
+  * Settings are saved all or nothing: a failure undoes every file already
+    changed
+  * Fedora: the lock and login screen Face method is set up correctly (#2)
+  * Settings: Also use: options are ticked to allow, and the match threshold
+    ranges from 3.0 to 7.0
+  * Thanks to Majd Abu Diab for the fingerprint and administrator dialog work
+
+ -- Rishon Jonathan R <mithicalaviator85@gmail.com>  Thu, 03 Dec 2026 05:31:38 +0530
+
 kenning (1.0.0-1) unstable; urgency=medium
 
   * Security: sudo and administrator prompts started outside a sign-in

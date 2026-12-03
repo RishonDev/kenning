@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: CC0-1.0
 
 Name:           kenning
-Version:        1.0.0
+Version:        1.1.0
 Release:        1%{?dist}
 Summary:        Face unlock for KDE Plasma
 License:        GPL-2.0-or-later AND LGPL-2.0-or-later AND MIT AND Apache-2.0
@@ -20,10 +20,13 @@ BuildRequires:  libarchive-devel
 BuildRequires:  kf6-kcmutils-devel
 BuildRequires:  kf6-kconfig-devel
 BuildRequires:  kf6-kcoreaddons-devel
+BuildRequires:  kf6-kdbusaddons-devel
 BuildRequires:  kf6-ki18n-devel
 BuildRequires:  kf6-kirigami-devel
+BuildRequires:  kf6-kwindowsystem-devel
 BuildRequires:  opencv-devel
 BuildRequires:  pam-devel
+BuildRequires:  polkit-qt6-1-devel
 BuildRequires:  qt6-qtbase-devel
 BuildRequires:  qt6-qtdeclarative-devel
 BuildRequires:  systemd-devel
@@ -37,6 +40,8 @@ Requires:       python3
 Requires:       qt6-qtdeclarative
 Requires:       systemd
 Recommends:     plasma-desktop
+# Fingerprints on the lock screen and in administrator prompts
+Recommends:     fprintd
 # Reads the setup steps aloud
 Recommends:     qt6-qtspeech
 Recommends:     speech-dispatcher
@@ -116,9 +121,21 @@ python3 -I /usr/lib/kenning/kenning-lockscreen.py || :
 %{_datadir}/dbus-1/system-services/org.kde.kcontrol.kcmkenning.service
 %{_datadir}/dbus-1/system.d/org.kde.kcontrol.kcmkenning.conf
 %{_datadir}/polkit-1/actions/org.kde.kcontrol.kcmkenning.policy
+%{_datadir}/polkit-1/rules.d/50-kenning.rules
+%{_userunitdir}/plasma-polkit-agent.service.d/kenning.conf
 %{_datadir}/applications/kcm_kenning.desktop
 
 %changelog
+* Thu Dec 03 2026 Rishon Jonathan R <mithicalaviator85@gmail.com> - 1.1.0-1
+- Fingerprint unlock through fprintd: a lock screen method, a sign-in button and sudo
+- Kenning's own administrator dialog offers Face and Fingerprint, and falls back to Plasma's when switched off
+- Security: face grants for the administrator dialog follow the same outside-session rule as sudo
+- Set Up runs inside the sandboxed service, which saves the face model itself
+- Settings are saved all or nothing: a failure undoes every file already changed
+- Fedora: the lock and login screen Face method is set up correctly (#2)
+- Settings: Also use: options are ticked to allow, and the match threshold ranges from 3.0 to 7.0
+- Thanks to Majd Abu Diab for the fingerprint and administrator dialog work
+
 * Thu Nov 19 2026 Rishon Jonathan R <mithicalaviator85@gmail.com> - 1.0.0-1
 - Security: sudo and administrator prompts started outside a sign-in session no longer use face unlock unless allowed, so a remote shell can't borrow the face of whoever sits at the computer
 - Security: a cancelled scan that saw a face counts as a failure; face unlock locks after 3 unrecognized faces and 3 wrong passwords within 15 minutes
