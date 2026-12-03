@@ -14,11 +14,11 @@ function(kenning_add_tests)
 endfunction()
 
 kenning_add_tests(
-    TESTS configtest servicetest signedintest
+    TESTS cameratest configtest grantstoretest servicetest signedintest turnqueuetest
     LINK_LIBRARIES kenning-config Qt6::Core
 )
 kenning_add_tests(
-    TESTS enrolprotocoltest facemodelstest failurelimitertest headposetest lightingtest
+    TESTS facemodelstest failurelimitertest headposetest lightingtest
     LINK_LIBRARIES kenning-engine
 )
 

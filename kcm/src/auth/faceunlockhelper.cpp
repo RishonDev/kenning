@@ -7,6 +7,7 @@
 #include "filesnapshot.h"
 #include "lockscreenstate.h"
 #include "paths.h"
+#include "service.h"
 #include "settingsschema.h"
 
 #include <KAuth/HelperSupport>
@@ -21,7 +22,6 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
-#include <QRegularExpression>
 #include <QSaveFile>
 #include <QTemporaryDir>
 
@@ -276,21 +276,30 @@ bool secureModels()
     return secured;
 }
 
+// Writes down the camera when none is: first setup, or a config.ini that lost its settings.
+// A configured camera that is away (switched off, unplugged) is kept: it comes back.
+void rememberCamera()
+{
+    if (FaceUnlock::cameraConfigured(FaceUnlock::Config(FaceUnlock::configPath))) {
+        return;
+    }
+    if (const FaceUnlock::Camera camera = FaceUnlock::findCamera(); !camera.path.empty()) {
+        updateEngineConfig({{QStringLiteral("video/device_path"), QString::fromStdString(camera.path)},
+                            {QStringLiteral("video/colour"), camera.colour ? QStringLiteral("true") : QStringLiteral("false")}});
+    }
+}
+
+// Set Up may also move to the camera that is there now, when the configured one is gone for good.
 void prepareEngine()
 {
-    QFile file(FaceUnlock::engineConfigPath);
-    if (file.open(QIODevice::ReadOnly)) {
-        static const QRegularExpression devicePath(QStringLiteral("^device_path\\s*=\\s*(.*)$"), QRegularExpression::MultilineOption);
-        const QString configured = devicePath.match(QString::fromUtf8(file.readAll())).captured(1).trimmed();
-        file.close();
-        if (configured.isEmpty() || configured == QLatin1String("none") || !QFile::exists(configured)) {
-            if (const FaceUnlock::Camera camera = FaceUnlock::findCamera(); !camera.path.isEmpty()) {
-                updateEngineConfig({{QStringLiteral("video/device_path"), camera.path},
-                                    {QStringLiteral("video/colour"), camera.colour ? QStringLiteral("true") : QStringLiteral("false")}});
-            }
+    const FaceUnlock::Config config(FaceUnlock::configPath);
+    if (FaceUnlock::cameraConfigured(config) && !FaceUnlock::isCharacterDevice(config.string("video/device_path"))) {
+        if (const FaceUnlock::Camera camera = FaceUnlock::findCamera(); !camera.path.empty()) {
+            updateEngineConfig({{QStringLiteral("video/device_path"), QString::fromStdString(camera.path)},
+                                {QStringLiteral("video/colour"), camera.colour ? QStringLiteral("true") : QStringLiteral("false")}});
         }
     }
-
+    rememberCamera();
     secureModels();
 }
 }
@@ -322,12 +331,33 @@ ActionReply FaceUnlockHelper::add(const QVariantMap &args)
         label = QStringLiteral("Face");
     }
     prepareEngine();
-    ActionReply reply =
-        runStreaming(FaceUnlock::engineBinary,
-                     {QStringLiteral("--plain"), QStringLiteral("-y"), QStringLiteral("-U"), callerName(), QStringLiteral("add"), QStringLiteral("--"), label});
-    if (!secureModels() && !reply.failed()) {
+    // The service captures the face in its sandbox; this helper never runs OpenCV as root.
+    constexpr int enrolmentLineTimeoutSeconds = 30;
+    QString output;
+    const FaceUnlock::Reply result = FaceUnlock::callService({
+        .command = "enroll",
+        .user = callerName().toStdString(),
+        .argument = label.toStdString(),
+        .idleTimeoutSeconds = enrolmentLineTimeoutSeconds,
+        .onMessage =
+            [&output](FaceUnlock::MessageKind, const std::string &text) {
+                const QString line = QString::fromStdString(text).trimmed();
+                output += line + QLatin1Char('\n');
+                if (!line.isEmpty()) {
+                    HelperSupport::progressStep(QVariantMap{{QStringLiteral("line"), line}});
+                }
+            },
+        .cancelled = HelperSupport::isStopped,
+    });
+    if (result.code < 0) {
+        output += QStringLiteral("The Kenning service isn't reachable\n");
+    }
+    if (!secureModels() && result.code == FaceUnlock::Recognized) {
         return failure(QStringLiteral("The face was saved, but the Kenning service can't be given access to it"));
     }
+    ActionReply reply = ActionReply::SuccessReply();
+    reply.addData(QStringLiteral("exitCode"), result.code);
+    reply.addData(QStringLiteral("output"), output);
     return reply;
 }
 
@@ -361,11 +391,21 @@ ActionReply FaceUnlockHelper::save(const QVariantMap &args)
     }
     const QVariantMap pam = args.value(QStringLiteral("pam")).toMap();
 
-    // pam-tidy's lock screen switch writes kde-face or kde.
-    QStringList touched{FaceUnlock::engineConfigPath, FaceUnlock::systemConfigPath, QStringLiteral("/etc/pam.d/kde-face")};
+    // Every file a save may write, pam-tidy's included (kde-face, Kenning's kde-fingerprint, its
+    // copies of sudo and polkit-1, and the distribution's files it keeps), so a failure puts back all.
+    QStringList touched{FaceUnlock::engineConfigPath,
+                        FaceUnlock::systemConfigPath,
+                        QStringLiteral("/etc/pam.d/kde-face"),
+                        QStringLiteral("/etc/pam.d/kde-fingerprint"),
+                        QStringLiteral("/etc/pam.d/sudo"),
+                        QStringLiteral("/etc/pam.d/polkit-1")};
     for (const auto &service : FaceUnlock::pamServices()) {
         touched.append(service.path);
     }
+    for (const char *original : {"kde", "kde-fingerprint", "sudo", "polkit-1"}) {
+        touched.append(QStringLiteral("/var/lib/kenning/pam-originals/") + QLatin1String(original));
+    }
+    touched.removeDuplicates();
     const FaceUnlock::FileSnapshot before(touched);
     const auto undo = [&before](const QString &error) {
         const QStringList left = before.restore();
@@ -376,9 +416,27 @@ ActionReply FaceUnlockHelper::save(const QVariantMap &args)
     if (!engine.isEmpty() && !updateEngineConfig(engine)) {
         return undo(QStringLiteral("Could not write %1").arg(FaceUnlock::engineConfigPath));
     }
+    rememberCamera();
+
     for (const auto &service : FaceUnlock::pamServices()) {
         if (pam.contains(service.id) && !setPamFace(service, pam.value(service.id).toBool())) {
             return undo(QStringLiteral("Could not update %1").arg(service.path));
+        }
+    }
+    const auto pamTidy = [](const QString &part, bool on) {
+        return QProcess::execute(FaceUnlock::pamTidy, {part, on ? QStringLiteral("on") : QStringLiteral("off")}) == 0;
+    };
+    if (pam.contains(QStringLiteral("fingerprint")) && !pamTidy(QStringLiteral("fingerprint"), pam.value(QStringLiteral("fingerprint")).toBool())) {
+        return undo(QStringLiteral("Could not switch the lock screen's Fingerprint method"));
+    }
+    if (const QString key = QStringLiteral("sudo-fingerprint"); pam.contains(key) && !pamTidy(key, pam.value(key).toBool())) {
+        return undo(QStringLiteral("Could not update /etc/pam.d/sudo"));
+    }
+    // Administrator prompts take Kenning's token when either the finger or the face may give one.
+    if (engine.contains(QStringLiteral("polkit/face")) || engine.contains(QStringLiteral("polkit/fingerprint"))) {
+        const FaceUnlock::Config config(FaceUnlock::configPath);
+        if (!pamTidy(QStringLiteral("polkit"), config.boolean("polkit/face", false) || config.boolean("polkit/fingerprint", false))) {
+            return undo(QStringLiteral("Could not update /etc/pam.d/polkit-1"));
         }
     }
     if (!system.isEmpty()) {
