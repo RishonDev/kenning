@@ -1,5 +1,5 @@
 pkgbase = kenning-git
-	pkgver = 1.0.0
+	pkgver = 1.1.0
 	pkgrel = 1
 	url = https://github.com/RishonDev/kenning
 	arch = x86_64
@@ -35,6 +35,8 @@ pkgbase = kenning-git
 	makedepends = systemd-libs
 	makedepends = opencv
 	makedepends = libarchive
+	makedepends = kwindowsystem
+	makedepends = polkit-qt6
 	source = kenning::git+https://github.com/RishonDev/kenning.git
 	source = https://download.kde.org/stable/plasma/6.8.2/plasma-login-manager-6.8.2.tar.xz
 	source = https://download.kde.org/stable/plasma/6.8.2/plasma-login-manager-6.8.2.tar.xz.sig
@@ -57,10 +59,13 @@ pkgname = kenning-git
 	depends = kcmutils
 	depends = kconfig
 	depends = kcoreaddons
+	depends = kdbusaddons
 	depends = ki18n
 	depends = kirigami
+	depends = kwindowsystem
 	depends = libplasma
 	depends = plasma-desktop
+	depends = polkit-qt6
 	depends = qt6-base
 	depends = qt6-declarative
 	depends = libarchive
@@ -70,9 +75,10 @@ pkgname = kenning-git
 	depends = python
 	depends = systemd-libs
 	optdepends = plasma-login-manager-kenning: start face unlock as soon as the login screen appears
+	optdepends = fprintd: fingerprints as a choice of their own on the lock screen and in administrator prompts
 	optdepends = qt6-speech: read the setup steps aloud
 	optdepends = speech-dispatcher: read the setup steps aloud (with a voice such as espeak-ng)
-	provides = kenning=1.0.0
+	provides = kenning=1.1.0
 	conflicts = kenning
 	conflicts = plasma-faceunlock
 	replaces = plasma-faceunlock
@@ -106,7 +112,7 @@ pkgname = plasma-login-manager-kenning-git
 	depends = systemd-libs
 	optdepends = kenning: face unlock settings and themes
 	provides = plasma-login-manager=6.8.2
-	provides = plasma-login-manager-kenning=1.0.0
+	provides = plasma-login-manager-kenning=1.1.0
 	conflicts = plasma-login-manager
 	conflicts = plasma-login-manager-kenning
 	conflicts = plasma-login-manager-faceunlock
