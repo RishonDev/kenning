@@ -36,3 +36,14 @@ RestrictRealtime=yes
 RestrictSUIDSGID=yes
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
+# Nothing here changes owners or identities, or tunes the scheduler or resource limits,
+# except that OpenCV's thread pool pins its threads to CPUs (killed without it)
+SystemCallFilter=~@privileged @resources
+SystemCallFilter=sched_setaffinity
+# OpenCV's networks run on the CPU without generating code
+MemoryDenyWriteExecute=yes
+# Other processes' /proc entries stay visible (no ProtectProc=invisible): the service reads
+# the asker's to find its login session. Only the non-process files are hidden.
+ProcSubset=pid
+RemoveIPC=yes
+UMask=0077
