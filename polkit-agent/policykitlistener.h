@@ -81,6 +81,10 @@ private:
     QTimer *m_successTimer;
     QTimer *m_failureTimer;
     QString m_failure;
+    // The finger and face methods usable for this request, and those that gave up: each falls back
+    // to the other once, then to the password.
+    QStringList m_ready;
+    QStringList m_failedMethods;
 
 private Q_SLOTS:
     void dialogAccepted();

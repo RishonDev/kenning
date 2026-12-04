@@ -113,7 +113,16 @@ PolicyKitListener::PolicyKitListener(QObject *parent)
         if (m_dialog.isNull() || m_method == password) {
             return;
         }
-        selectMethod(password);
+        // On to the other method, unless it isn't usable or gave up already, else the password.
+        m_failedMethods.append(m_method);
+        QString next = password;
+        for (const QString &method : std::as_const(m_ready)) {
+            if (!m_failedMethods.contains(method)) {
+                next = method;
+                break;
+            }
+        }
+        selectMethod(next);
         m_dialog->showError(m_failure);
     });
 
@@ -233,6 +242,8 @@ void PolicyKitListener::initiateAuthentication(const QString &actionId,
     m_method = password;
     m_token.clear();
     m_pendingPassword.clear();
+    m_ready.clear();
+    m_failedMethods.clear();
     m_dialog->setMethods({password});
     m_dialog->setMethod(password);
 
@@ -439,6 +450,8 @@ void PolicyKitListener::userSelected()
     m_method = password;
     m_token.clear();
     m_pendingPassword.clear();
+    m_ready.clear();
+    m_failedMethods.clear();
     m_dialog->setMethods({password});
     m_dialog->setMethod(password);
     if (!findMethods()) {
@@ -470,6 +483,8 @@ void PolicyKitListener::methodsFound(const QString &user, const QStringList &met
         return;
     }
     m_findingMethods = false;
+    m_ready = ready;
+    m_failedMethods.clear();
     // The password, unless a finger or face takes over below. Chosen meanwhile, the method started
     // its own way (selectMethod), so then there is nothing to start.
     const auto startPassword = [this] {
@@ -483,13 +498,14 @@ void PolicyKitListener::methodsFound(const QString &user, const QStringList &met
     }
     m_dialog->setMethods(QStringList{password} + methods);
     // Start with the method chosen in System Settings > Face & Fingerprint (face, fingerprint or the one
-    // that approved last time), else the one used last, unless the user has begun typing.
+    // that approved last time), unless the user has begun typing.
     const QString last = kenningState().readEntry("LastMethod", password);
     const QString start = KConfig(QStringLiteral("kenningrc")).group(QStringLiteral("Methods")).readEntry("Start", face);
-    QString first = start != QLatin1String("last") && methods.contains(start) ? start : last;
-    // With the camera switched off, or after too many attempts: the other one, if there is one.
-    // The button stays, and says why when chosen.
-    if (methods.contains(first) && !ready.contains(first)) {
+    QString first = start != QLatin1String("last") ? start : last;
+    // Not used for administrator prompts (unticked in the settings), the camera switched off, or
+    // too many attempts: the other one, if there is one. A button that stays says why when chosen.
+    // The password approved last time stays the password.
+    if (first != password && !ready.contains(first)) {
         first = ready.value(0);
     }
     if (ready.contains(first) && m_method == password && m_dialog->password().isEmpty() && m_pendingPassword.isEmpty()) {
