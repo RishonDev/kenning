@@ -175,7 +175,9 @@ A bug in OpenCV's image handling would be contained there.
 
 **The face models** are in `/etc/kenning/models/<user>.dat`. The directory is `0700`
 and both it and the files belong to `kenning`. Each holds the SFace feature vectors
-(128 numbers per face) with a label and a time. No pictures are kept.
+(128 numbers per face) with a label and a time. No pictures are kept. A vector that
+isn't 128 finite numbers is skipped when the file is read, with a line in the journal:
+comparing one would fail every scan.
 
 **The settings helper** runs as root, but never runs OpenCV: Set Up asks the service to
 capture the face in its sandbox, and the service saves the model it owns. Each action is a

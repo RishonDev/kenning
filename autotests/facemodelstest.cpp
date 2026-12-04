@@ -54,6 +54,33 @@ private Q_SLOTS:
         QCOMPARE(ownerGroupOther, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     }
 
+    // An encoding SFace couldn't have made would make every comparison throw.
+    void dropsEncodingsThatArentFeatures()
+    {
+        QString good;
+        QString shortOne;
+        QString notANumber;
+        for (int i = 0; i < 128; ++i) {
+            const QString separator = i ? QStringLiteral(",") : QString();
+            good += separator + QString::number(double(i) / 128);
+            if (i < 127) {
+                shortOne += separator + QStringLiteral("0.5");
+            }
+            notANumber += separator + (i == 64 ? QStringLiteral("\"x\"") : QStringLiteral("0.5"));
+        }
+        QFile file(QString::fromStdString(path()));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(QStringLiteral(R"([{"id":0,"label":"Mixed","time":0,"data":[[%1],[%2],[%3],7]}])").arg(shortOne, notANumber, good).toUtf8());
+        file.close();
+
+        const std::vector<FaceModel> read = readModels(path());
+
+        QCOMPARE(read.size(), std::size_t(1));
+        QCOMPARE(read[0].encodings.size(), std::size_t(1));
+        QCOMPARE(read[0].encodings[0].cols, 128);
+        QCOMPARE(read[0].encodings[0].at<float>(127), 127.0f / 128);
+    }
+
     void missingFileHasNoModels()
     {
         QVERIFY(readModels(m_directory.filePath(QStringLiteral("absent.dat")).toStdString()).empty());
