@@ -399,7 +399,7 @@ if [[ -f /etc/pam.d/sudo || -f $vendor/sudo ]]; then
         result "pam-tidy: sudo finger in front of the face" PASS || result "pam-tidy: sudo finger in front of the face" FAIL "$(tr '\n' '|' < /tmp/pamsudo/sudo)"
     cp /tmp/pamsudo/sudo /tmp/pamsudo-before
     out=$(sudo_finger first)
-    cmp -s /tmp/pamsudo/sudo /tmp/pamsudo-before && [[ -z $out ]] &&
+    [[ "$(cat /tmp/pamsudo/sudo; echo x)" == "$(cat /tmp/pamsudo-before; echo x)" ]] && [[ -z $out ]] &&
         result "pam-tidy: sudo finger already in place" PASS || result "pam-tidy: sudo finger already in place" FAIL "$out"
     sudo_finger on > /dev/null
     [[ $(sudo_order) == "pam_kenning.so pam_kenning.so fingerprint 0" ]] &&

@@ -48,6 +48,11 @@ files_using() {
     return 0
 }
 
+# Whether two files are the same, byte for byte, without cmp: diffutils isn't on every system.
+same_file() {
+    [[ -f $1 && -f $2 && "$(cat -- "$1"; echo x)" == "$(cat -- "$2"; echo x)" ]]
+}
+
 rewrite() {
     local file=$1
     shift
@@ -213,7 +218,7 @@ inline_without_fprintd() { # service
         rm "$file.kenning-lines"
     fi
     chmod 644 "$file.kenning-new"
-    if cmp -s "$file.kenning-new" "$file"; then
+    if same_file "$file.kenning-new" "$file"; then
         rm "$file.kenning-new"
     else
         mv "$file.kenning-new" "$file"
@@ -267,7 +272,7 @@ sudo_fingerprint() {
             echo "  kenning: $file has no auth lines; fingerprint not added" >&2
             return 1
         fi
-        if cmp -s "$file.kenning-new2" "$file"; then
+        if same_file "$file.kenning-new2" "$file"; then
             rm "$file.kenning-new2"
             return 0
         fi
@@ -464,7 +469,7 @@ write_fingerprint_service() {
         NR == 1 { print marker }
         { print }' > "$fingerprint_file.kenning-new"
     chmod 644 "$fingerprint_file.kenning-new"
-    if cmp -s "$fingerprint_file.kenning-new" "$fingerprint_file"; then
+    if same_file "$fingerprint_file.kenning-new" "$fingerprint_file"; then
         rm "$fingerprint_file.kenning-new"
     else
         mv "$fingerprint_file.kenning-new" "$fingerprint_file"
@@ -527,7 +532,7 @@ write_face_service() {
         NR == 1 { print marker }
         { print }' > "$face_service.kenning-new"
     chmod 644 "$face_service.kenning-new"
-    if cmp -s "$face_service.kenning-new" "$face_service"; then
+    if same_file "$face_service.kenning-new" "$face_service"; then
         rm "$face_service.kenning-new"
     else
         mv "$face_service.kenning-new" "$face_service"
