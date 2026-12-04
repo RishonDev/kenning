@@ -169,7 +169,13 @@ limited).
   system bus, for fprintd, is);
 - no capabilities, and a read-only system except the face models;
 - no home directories;
-- only video devices.
+- only video devices;
+- the system calls of an ordinary service, without changing owners or identities or tuning
+  the scheduler (`~@privileged @resources`), except pinning threads to CPUs, which
+  OpenCV's thread pool does;
+- no memory that is both writable and executable, so no code can be written and run;
+- only the process entries of `/proc` (`ProcSubset=pid`). Other processes' entries stay
+  visible (no `ProtectProc=invisible`): the service reads the asker's to find its session.
 
 A bug in OpenCV's image handling would be contained there.
 
