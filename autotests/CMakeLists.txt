@@ -22,6 +22,20 @@ kenning_add_tests(
     LINK_LIBRARIES kenning-engine
 )
 
+# kenning-server-testing: built with paths inside the build tree (engine/native/CMakeLists.txt).
+kenning_add_tests(
+    TESTS servertest
+    LINK_LIBRARIES kenning-server-testing
+)
+kenning_add_tests(
+    TESTS clitest
+    LINK_LIBRARIES kenning-config-testing Qt6::Core
+)
+target_compile_definitions(clitest PRIVATE KENNING_TEST_BINARY="$<TARGET_FILE:kenning-testing>")
+add_dependencies(clitest kenning-testing)
+# Both use root/ and the test socket; they must not run at once.
+set_tests_properties(servertest clitest PROPERTIES RESOURCE_LOCK kenning-test-root)
+
 if(KENNING_BUILD_SETTINGS)
     kenning_add_tests(
         TESTS filesnapshottest settingsschematest

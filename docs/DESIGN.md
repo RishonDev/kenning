@@ -295,7 +295,9 @@ These are where review would help most.
 |---|---|
 | `engine/native/src/pam_kenning.cpp` | the PAM module and the "at the computer" rule |
 | `engine/native/src/service.h` | the socket protocol |
-| `engine/native/src/daemon.cpp` | the service: who may ask, after a restart, rate limit |
+| `engine/native/src/daemon.cpp` | the service's socket: connections, request deadline |
+| `engine/native/src/server.cpp` | the service's answers: who may ask, after a restart, rate limit |
+| `autotests/servertest.cpp`, `autotests/clitest.cpp` | the service's answers and the `kenning` command, with paths inside the build tree |
 | `engine/native/src/engine.cpp`, `pipeline.cpp` | camera, detection, recognition |
 | `engine/native/src/fingerprint.cpp` | fingerprints through fprintd |
 | `engine/native/src/grants.h` | polkit tokens |
