@@ -148,64 +148,76 @@ int list(const std::string &user, bool plain)
     return 0;
 }
 
+// What the service's answer to a scan means; -1 when it couldn't be reached.
+std::string describe(int code, const std::string &user)
+{
+    switch (code) {
+    case Recognized:
+        return "Identified face as " + user;
+    case NoModel:
+        return "Failure, no face model known";
+    case Timeout:
+        return "Failure, timeout reached";
+    case TooDark:
+        return "Failure, image too dark";
+    case TooBright:
+        return "Failure, image too bright";
+    case LockedOut:
+        return "Failure, too many attempts; face unlock is locked for a few minutes";
+    case NoCamera:
+        return "Failure, camera not available (switched off, unplugged, in use, or none set up)";
+    case NeedsPassword:
+        return "Failure, sign in with your password once after a restart";
+    case -1:
+        return std::string("Failure, the Kenning service isn't reachable at ") + socketPath;
+    default:
+        return "Failure, general abort";
+    }
+}
+
 int testAsUser(const Config &config, const std::string &user)
 {
     const int code = askService("compare", user, scanTimeoutSeconds(config));
-    switch (code) {
-    case Recognized:
-        std::cout << "Identified face as " << user << '\n';
-        break;
-    case NoModel:
-        std::cout << "Failure, no face model known\n";
-        break;
-    case Timeout:
-        std::cout << "Failure, timeout reached\n";
-        break;
-    case TooDark:
-        std::cout << "Failure, image too dark\n";
-        break;
-    case TooBright:
-        std::cout << "Failure, image too bright\n";
-        break;
-    case LockedOut:
-        std::cout << "Failure, too many attempts; face unlock is locked for a few minutes\n";
-        break;
-    case NoCamera:
-        std::cout << "Failure, camera not available (switched off, unplugged, in use, or none set up)\n";
-        break;
-    case NeedsPassword:
-        std::cout << "Failure, sign in with your password once after a restart\n";
-        break;
-    case -1:
-        std::cout << "Failure, the Kenning service isn't reachable at " << socketPath << '\n';
+    std::cout << describe(code, user) << '\n';
+    if (code < 0) {
         return Error;
-    default:
-        std::cout << "Failure, general abort\n";
-        break;
     }
     std::cout << "  (sudo kenning test shows the scores and timings)" << std::endl;
     return code;
 }
 
+// The service scans in its sandbox and sends the score and timings, so OpenCV doesn't run as root here.
 int test(const std::string &user)
 {
     const Config config;
     if (geteuid() != 0) {
         return testAsUser(config, user);
     }
-    const ScanResult result = compare(config, user);
-    const ScanStats &stats = result.stats;
-    std::cout << result.message << '\n'
-              << "  best score       " << result.bestScore << " (needs " << config.number("video/certainty", 6.0) << " or lower)\n"
-              << "  frames           " << stats.frames << " read, " << stats.darkFrames << " too dark, " << stats.brightFrames << " too bright, "
-              << stats.faceFrames << " with a face\n"
-              << "  face confidence  " << stats.bestDetection << " (detector keeps " << config.number("video/detection_threshold", 0.8) << " or higher)\n"
-              << "  camera open      " << stats.cameraMs << " ms\n"
-              << "  networks load    " << stats.networksMs << " ms\n"
-              << "  first frame      " << stats.firstFrameMs << " ms after start\n"
-              << "  detection        " << stats.detectMs << " ms total\n"
-              << "  encoding         " << stats.encodeMs << " ms total" << std::endl;
-    return result.code;
+    bool reported = false;
+    const Reply reply = callService({.command = "test",
+                                     .user = user,
+                                     .argument = {},
+                                     .idleTimeoutSeconds = scanTimeoutSeconds(config),
+                                     .onMessage =
+                                         [&reported](MessageKind kind, const std::string &line) {
+                                             reported = true;
+                                             (kind == MessageKind::Error ? std::cerr : std::cout) << line << '\n';
+                                         },
+                                     .cancelled = {}});
+    // No report: the scan never started (the service is unreachable, or the camera is busy).
+    if (!reported) {
+        std::cout << describe(reply.code, user) << '\n';
+    }
+    std::cout.flush();
+    return reply.code < 0 ? Error : reply.code;
+}
+
+// Howdy's compare, for scripts. Asks the service as pam_kenning does, so sign-in's rules apply.
+int compareFace(const std::string &user)
+{
+    const int code = askService("compare", user, scanTimeoutSeconds(Config()));
+    std::cout << describe(code, user) << std::endl;
+    return code < 0 ? Error : code;
 }
 }
 
@@ -250,9 +262,7 @@ int main(int argc, char **argv)
         if (positional.size() != 2 || !validUser(positional[1])) {
             return Aborted;
         }
-        const ScanResult result = compare(Config(), positional[1]);
-        std::cout << result.message << std::endl;
-        return result.code;
+        return compareFace(positional[1]);
     }
 
     if (user.empty()) {

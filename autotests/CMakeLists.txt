@@ -18,7 +18,7 @@ kenning_add_tests(
     LINK_LIBRARIES kenning-config Qt6::Core
 )
 kenning_add_tests(
-    TESTS facemodelstest failurelimitertest headposetest lightingtest
+    TESTS facemodelstest failurelimitertest headposetest lightingtest scanreporttest
     LINK_LIBRARIES kenning-engine
 )
 

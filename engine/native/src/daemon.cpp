@@ -282,6 +282,12 @@ public:
         if (request->command == "enroll") {
             return reply(client, peer.uid == 0 ? enrollFace(client, request->user, request->argument) : Aborted);
         }
+        // sudo kenning test: a scan with its score and timings. Root only, as the score would
+        // tell anyone else how close a photo comes. A test for debugging, so it ignores
+        // password_after_boot and lockouts and counts nothing, as it did when it ran as root.
+        if (request->command == "test") {
+            return reply(client, peer.uid == 0 ? testFace(client, request->user) : Aborted);
+        }
         const bool needsPassword = Config().boolean("core/password_after_boot", true) && !signedInSinceBoot(uid);
         // Asked by the login screen so it can skip the face scan after a restart. Open to anyone:
         // who has signed in since boot is public already (last, loginctl).
@@ -415,6 +421,31 @@ private:
             return result.code;
         } catch (const std::exception &error) {
             std::cerr << "kenning daemon: scan failed: " << error.what() << std::endl;
+            return Error;
+        }
+    }
+
+    // Scans here, in the sandbox, so OpenCV never handles camera frames as root.
+    int testFace(int client, const std::string &user)
+    {
+        const auto hungUp = [client] {
+            return clientHungUp(client);
+        };
+        const std::optional<TurnQueue::Turn> turn = m_camera.take(0, hungUp);
+        if (!turn) {
+            return Aborted;
+        }
+        try {
+            const Config config;
+            const ScanResult result = compare(config, user, hungUp);
+            for (const std::string &line : scanReport(result, config)) {
+                say(client, line);
+            }
+            return result.code;
+        } catch (const std::exception &error) {
+            std::cerr << "kenning daemon: test scan failed: " << error.what() << std::endl;
+            // Root asked, so the reason may go to the terminal too; sign-in's scans keep it in the journal.
+            say(client, std::string("Face recognition failed: ") + error.what(), MessageKind::Error);
             return Error;
         }
     }
