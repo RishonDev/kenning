@@ -9,6 +9,8 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#include <optional>
+
 // settings is one flat map that QML edits through setValue():
 //   "core/…", "video/…", "polkit/…"      /etc/kenning/config.ini (helper)
 //   "pam/<service>"                      pam_kenning.so in /etc/pam.d (helper)
@@ -106,6 +108,8 @@ private:
     // What PAM is set up to do for everyone, apart from this user's lock screen buttons
     bool m_lockScreenFaceSystem = false;
     bool m_lockScreenFingerprintSystem = false;
+    // Whether sudo reads the finger before the face; unset without both lines
+    std::optional<bool> m_sudoFingerprintFirst;
     bool m_fingerprintReader = false;
     bool m_fingerprintEnrolled = false;
     bool m_lockScreenFaceService = false;
