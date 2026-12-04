@@ -110,10 +110,12 @@ cp /src/*.onnx $T/share/models/ 2>/dev/null
 # --- networks ---------------------------------------------------------------------
 # No camera, so the scan stops at opening it; the networks still load in parallel.
 # A scan only starts for someone with a face model: use a dummy one for root.
+# --as-root: the service isn't running yet, so the scan runs in this process.
 python3 -c "import json; print(json.dumps([{'id': 0, 'label': 'dummy', 'time': 0, 'data': [[0.0] * 128]}]))" > $T/etc/models/root.dat
-out=$($K test 2>&1)
+out=$($K test --as-root 2>&1)
+code=$? # before rm, which would replace it
 rm -f $T/etc/models/root.dat
-if [[ $? -lt 128 ]] && grep -q "not possible to open camera" <<< "$out"; then
+if [[ $code -lt 128 ]] && grep -q "not possible to open camera" <<< "$out"; then
     result "load networks" PASS "OpenCV $opencv"
 else
     result "load networks" FAIL "$(tail -2 <<< "$out" | tr '\n' ' ')"

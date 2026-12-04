@@ -37,7 +37,7 @@ bool validUser(const std::string &user)
 
 int usage()
 {
-    std::cerr << "usage: kenning [--plain] [-y] [-U USER] add [LABEL] | remove ID | clear | list | test\n"
+    std::cerr << "usage: kenning [--plain] [-y] [-U USER] add [LABEL] | remove ID | clear | list | test [--as-root]\n"
                  "       kenning compare USER\n"
                  "       kenning daemon\n";
     return Error;
@@ -212,6 +212,30 @@ int test(const std::string &user)
     return reply.code < 0 ? Error : reply.code;
 }
 
+// sudo kenning test --as-root: the engine in this process, for when the service won't start or a
+// debugger needs it here. It runs outside the sandbox, so OpenCV decodes camera frames as root,
+// and it doesn't wait for the camera: a scan the service is running makes it fail.
+int testAsRoot(const std::string &user)
+{
+    if (geteuid() != 0) {
+        std::cerr << "--as-root runs the engine as root and needs it: sudo kenning test --as-root\n";
+        return Error;
+    }
+    std::cerr << "Scanning as root, outside the Kenning service's sandbox" << std::endl;
+    const Config config;
+    try {
+        const ScanResult result = compare(config, user);
+        for (const std::string &line : scanReport(result, config)) {
+            std::cout << line << '\n';
+        }
+        std::cout.flush();
+        return result.code;
+    } catch (const std::exception &error) {
+        std::cerr << "Face recognition failed: " << error.what() << std::endl;
+        return Error;
+    }
+}
+
 // Howdy's compare, for scripts. Asks the service as pam_kenning does, so sign-in's rules apply.
 int compareFace(const std::string &user)
 {
@@ -227,6 +251,7 @@ int main(int argc, char **argv)
     cv::utils::logging::setLogLevel(cv::utils::logging::LOG_LEVEL_ERROR);
 
     bool plain = false;
+    bool asRoot = false;
     std::string user;
     std::vector<std::string> positional;
     bool optionsDone = false;
@@ -239,6 +264,8 @@ int main(int argc, char **argv)
             optionsDone = true;
         } else if (arg == "--plain") {
             plain = true;
+        } else if (arg == "--as-root") {
+            asRoot = true;
         } else if (arg == "-y") {
             // Nothing asks questions; accepted for Howdy compatibility.
         } else if ((arg == "-U" || arg == "--user") && i + 1 < argc) {
@@ -254,6 +281,10 @@ int main(int argc, char **argv)
         return usage();
     }
     const std::string command = positional[0];
+    if (asRoot && command != "test") {
+        std::cerr << "--as-root only applies to test\n";
+        return usage();
+    }
 
     if (command == "daemon") {
         return runDaemon();
@@ -291,7 +322,7 @@ int main(int argc, char **argv)
         return list(user, plain);
     }
     if (command == "test") {
-        return test(user);
+        return asRoot ? testAsRoot(user) : test(user);
     }
     if (command == "version") {
         std::cout << "kenning " << KENNING_VERSION << '\n';
