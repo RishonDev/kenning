@@ -342,7 +342,7 @@ index c327ea4..9a92040 100644
  Q_SIGNALS:
      void informationMessage(const QString &message);
 diff --git a/src/frontend/greeter/qml/GreeterState.qml b/src/frontend/greeter/qml/GreeterState.qml
-index f3233e1..bfe49f7 100644
+index f3233e1..5c0df76 100644
 --- a/src/frontend/greeter/qml/GreeterState.qml
 +++ b/src/frontend/greeter/qml/GreeterState.qml
 @@ -18,6 +18,13 @@ Item {
@@ -359,7 +359,7 @@ index f3233e1..bfe49f7 100644
      QtObject {
          id: internal
  
-@@ -91,6 +98,40 @@ Item {
+@@ -91,6 +98,64 @@ Item {
  
      property bool showPassword: false
  
@@ -372,6 +372,30 @@ index f3233e1..bfe49f7 100644
 +    property string faceMessage: ""
 +    // After a failure a new scan could fix (not a lockout or a missing face model)
 +    property bool faceCanRetry: false
++
++    // How the last login tried signs in: "face" (no password), "fingerprint" or "password"
++    property string attemptMethod: ""
++    // Failed since the last fresh start: each of the face and the fingerprint is tried once
++    // after the other, then the password.
++    property bool faceFailed: false
++    property bool fingerprintFailed: false
++    property string chainUser: ""
++    // A failed finger: asks the login form to scan the face next. A failed face only offers the
++    // finger (Main.qml): a login can't be cancelled, so a reader waiting on its own would keep
++    // the password box locked until it gives up.
++    signal faceFallbackRequested()
++
++    function startOver() {
++        greeterState.faceFailed = false;
++        greeterState.fingerprintFailed = false;
++    }
++
++    // Lets the failure show before the face scan starts.
++    Timer {
++        id: fallbackTimer
++        interval: 1500
++        onTriggered: greeterState.faceFallbackRequested()
++    }
 +
 +    onFaceStateChanged: {
 +        if (faceState === GreeterState.FaceState.Failed) {
@@ -400,7 +424,7 @@ index f3233e1..bfe49f7 100644
      // Shared functionality
  
      property bool greeterHasSessionButtonPopup: false
-@@ -103,6 +144,8 @@ Item {
+@@ -103,6 +168,8 @@ Item {
              return true;
          } else if (greeterState.greeterHasSessionButtonPopup) {
              return true;
@@ -409,7 +433,7 @@ index f3233e1..bfe49f7 100644
          }
  
          // inputPanel.keyboardActive
-@@ -161,14 +204,21 @@ Item {
+@@ -161,14 +228,30 @@ Item {
      property string lastLoggedInUser
      property string lastLoggedInSession
  
@@ -419,9 +443,18 @@ index f3233e1..bfe49f7 100644
      function handleLoginRequest(username, password) {
 +        const method = greeterState.loginMethod;
 +        greeterState.loginMethod = "";
++        fallbackTimer.stop();
++        if (username !== greeterState.chainUser) {
++            greeterState.chainUser = username;
++            greeterState.startOver();
++        }
++        greeterState.attemptMethod = method === "fingerprint" ? "fingerprint" : password === "" ? "face" : "password";
          greeterState.lastLoggedInUser = username;
 +        greeterState.faceState = GreeterState.FaceState.Idle;
-+        greeterState.faceCanRetry = false;
++        // Kept while the finger is read: Try Face Again comes back if it fails too.
++        if (method !== "fingerprint") {
++            greeterState.faceCanRetry = false;
++        }
  
          let sessionType = PlasmaLogin.SessionModel.data(PlasmaLogin.SessionModel.index(greeterState.sessionIndex, 0), PlasmaLogin.SessionModel.TypeRole)
          let sessionFileName = PlasmaLogin.SessionModel.data(PlasmaLogin.SessionModel.index(greeterState.sessionIndex, 0), PlasmaLogin.SessionModel.FileNameRole)
@@ -432,7 +465,7 @@ index f3233e1..bfe49f7 100644
      }
  
      property var lastLoggedInSessions: {
-@@ -218,10 +268,54 @@ Item {
+@@ -218,10 +301,65 @@ Item {
              PlasmaLogin.StateConfig.lastLoggedInUser = greeterState.lastLoggedInUser;
              setLastLoggedInSessionForUser(greeterState.lastLoggedInUser, greeterState.lastLoggedInSession);
              PlasmaLogin.StateConfig.save();
@@ -450,6 +483,17 @@ index f3233e1..bfe49f7 100644
 +                greeterState.faceMessage = i18nd("plasma_login", "Couldn't recognize you");
 +                greeterState.faceState = GreeterState.FaceState.Failed;
 +                greeterState.faceCanRetry = true;
++            }
++
++            // A failed finger scans the face next, unless it failed already; then the password.
++            if (greeterState.attemptMethod === "face") {
++                greeterState.faceFailed = true;
++            } else if (greeterState.attemptMethod === "fingerprint") {
++                greeterState.fingerprintFailed = true;
++                // After a restart Kenning wants the password before the face.
++                if (!greeterState.faceFailed && !PlasmaLogin.FaceUnlockService.passwordFirst(greeterState.lastLoggedInUser)) {
++                    fallbackTimer.restart();
++                }
 +            }
 +        }
 +
@@ -488,10 +532,10 @@ index f3233e1..bfe49f7 100644
      }
  }
 diff --git a/src/frontend/greeter/qml/Login.qml b/src/frontend/greeter/qml/Login.qml
-index e222c88..059cc7d 100644
+index e222c88..b388a77 100644
 --- a/src/frontend/greeter/qml/Login.qml
 +++ b/src/frontend/greeter/qml/Login.qml
-@@ -31,6 +31,39 @@ SessionManagementScreen {
+@@ -31,8 +31,57 @@ SessionManagementScreen {
  
      property real fontSize: Kirigami.Theme.defaultFont.pointSize
  
@@ -510,7 +554,10 @@ index e222c88..059cc7d 100644
 +                     && !passwordBox.text && (!showUsernamePrompt || userNameInput.text)
 +            icon.name: "view-refresh"
 +            text: i18ndc("plasma_login", "@action:button", "Try Face Again")
-+            onClicked: startLogin()
++            onClicked: {
++                PlasmaLogin.GreeterState.startOver();
++                startLogin();
++            }
 +        }
 +
 +        // Kenning reads the finger only when asked, never beside the password.
@@ -530,8 +577,23 @@ index e222c88..059cc7d 100644
 +
      signal loginRequest(string username, string password)
  
++    // The face after a failed finger, unless typing has begun or this page isn't showing.
++    Connections {
++        target: PlasmaLogin.GreeterState
++
++        function onFaceFallbackRequested() {
++            if (root.QQC2.StackView.status !== QQC2.StackView.Active || passwordBox.text
++                    || (showUsernamePrompt && !userNameInput.text)) {
++                return;
++            }
++            startLogin();
++        }
++    }
++
      onUserSelected: {
-@@ -177,6 +210,20 @@ SessionManagementScreen {
+         // Don't startLogin() here, because the signal is connected to the
+         // Escape key as well, for which it wouldn't make sense to trigger
+@@ -177,6 +226,20 @@ SessionManagementScreen {
              }
  
              passwordBox.showPassword = PlasmaLogin.GreeterState.showPassword;
@@ -553,10 +615,10 @@ index e222c88..059cc7d 100644
  
          // Login -> GreeterState
 diff --git a/src/frontend/greeter/qml/Main.qml b/src/frontend/greeter/qml/Main.qml
-index ae440c0..5a26c72 100644
+index ae440c0..e8df6b1 100644
 --- a/src/frontend/greeter/qml/Main.qml
 +++ b/src/frontend/greeter/qml/Main.qml
-@@ -372,15 +372,22 @@ Item {
+@@ -372,15 +372,27 @@ Item {
          // e.g. pam_u2f's "cue" asking the user to touch their key. Not auto-cleared
          // like "Login Failed" is: handleLoginRequest() clears it on the next attempt.
          function onInformationMessage(message) {
@@ -573,8 +635,13 @@ index ae440c0..5a26c72 100644
 -            notificationMessage = i18nd("plasma_login", "Login Failed");
 -            // Only failures time out; started here rather than on every change.
 -            notificationResetTimer.start();
-+            // FaceScanIndicator already says why face unlock failed.
-+            if (PlasmaLogin.GreeterState.faceState === PlasmaLogin.GreeterState.FaceState.Idle) {
++            // A failed face offers the finger rather than starting it, as the form stays locked
++            // while a login waits. FaceScanIndicator says why the face failed.
++            if (PlasmaLogin.GreeterState.attemptMethod === "face" && PlasmaLogin.FaceUnlockConfig.fingerprint
++                    && !PlasmaLogin.GreeterState.fingerprintFailed) {
++                notificationResetTimer.stop();
++                notificationMessage = i18nd("plasma_login", "Use your fingerprint or type your password");
++            } else if (PlasmaLogin.GreeterState.faceState === PlasmaLogin.GreeterState.FaceState.Idle) {
 +                notificationMessage = i18nd("plasma_login", "Login Failed");
 +                // Only failures time out; started here rather than on every change.
 +                notificationResetTimer.start();
@@ -582,7 +649,7 @@ index ae440c0..5a26c72 100644
  
              footer.enabled = true;
              mainStack.enabled = true;
-@@ -390,6 +397,11 @@ Item {
+@@ -390,6 +402,11 @@ Item {
          }
  
          function onLoginSucceeded() {
