@@ -131,11 +131,13 @@ With a fingerprint reader and `fprintd` installed:
 
 1. Set up your fingerprints in **System Settings › Users**, or press **Set Up…** next to **Your fingerprint** in Face & Fingerprint settings.
 2. In **Face & Fingerprint**, under **Use your fingerprint for**, tick where to use them: **Login screen**, **Lock screen** (Plasma 6.8 or newer), **Administrator prompts** and **sudo in the terminal**.
-3. Press **Apply**. The lock screen then shows a **Fingerprint** button next to **Password**, and reads your finger only once you press it. Typing switches back to the password.
+3. Press **Apply**. The lock screen then shows a **Fingerprint** button next to **Password**, and reads your finger only once you press it, or once your face isn't recognized. Typing switches back to the password.
 
 Administrator prompts use Kenning's version of Plasma's dialog, with **Password**, **Fingerprint** and **Face** as buttons. It starts with the method chosen in **Start with** (Face by default; Fingerprint, or whichever you used last time, are the other choices), which the lock screen uses too. It takes over at your next login; to switch back to Plasma's dialog, untick **Administrator prompts: Use Kenning's dialog**. `run0` and `pkexec` ask through this dialog too. A method that can't be used right now (the camera is switched off, or too many fingers or faces weren't yours) keeps its button, and says why when you choose it.
 
-`sudo` has no buttons, so it goes in order: your face if that is on for `sudo`, then your finger, then your password. Press **Ctrl+C** while it waits for your finger to type your password at once. It only asks for a finger at a terminal, never when a script hands `sudo` the password.
+Whichever you start with, the other one comes next: if your face isn't recognized, Kenning waits for your finger, and if your finger isn't, it looks for your face. Your password comes last. Where the one you start with can't be used, the other one starts instead: when it isn't ticked for that place, or a limit in **Recognition and security** rules it out (say, your face for `sudo` and administrator prompts outside a sign-in session). This is the same on the lock screen, the login screen, in administrator prompts and for `sudo`. The login screen always starts with your face, as it can't read your settings before you sign in. There, a face that isn't recognized offers **Use Fingerprint** instead of starting it, so you can type your password straight away. **Try Face Again** starts over.
+
+`sudo` has no buttons, so it goes in order: your face if that is on for `sudo`, then your finger, then your password. With **Start with** set to Fingerprint, your finger comes first and your face second. `sudo` is set up for everyone on the computer, so this follows whoever last pressed **Apply**, and changing it asks for the administrator password. Press **Ctrl+C** while it waits for your finger to type your password at once. It only asks for a finger at a terminal, never when a script hands `sudo` the password.
 
 <details>
 <summary><b>Face unlock on the login screen (Arch Linux only, for now)</b></summary>

@@ -100,15 +100,20 @@ fprintd reads the finger; Kenning decides where it may be used, as for the face.
   that one waits until the lock screen closes; the lock screen add-on answers it for the
   chosen method. pam-tidy only installs this while the add-on is applied.
 - **Login screen:** the greeter's Use Fingerprint button sends the method with the login
-  request; the helper sets `KENNING_METHOD=fingerprint` in the PAM environment.
+  request; the helper sets `KENNING_METHOD=fingerprint` in the PAM environment. The same
+  `pam_kenning.so` line reads the face otherwise, so fingerprints there need the face line.
 - Fingerprints don't wait for a password after a restart: the first sign-in may use one.
 - Where the distribution puts `pam_fprintd.so` in a shared stack (Fedora's `system-auth`,
   Debian's `common-auth`), pam-tidy writes its own `kde` and `polkit-1` with the includes
   inlined and `pam_fprintd.so` taken out, so the password never waits for a finger. The
   distribution's files are kept and put back.
-- `sudo` has no buttons to choose with. `pam-tidy sudo-fingerprint on` adds
-  `pam_kenning.so fingerprint` after the face line, if there is one, and in front of the
-  password (inlining `sudo` as above where its stack reaches `pam_fprintd.so`). In this
+- `sudo` has no buttons to choose with, so the order of its lines is the order of methods.
+  `pam-tidy sudo-fingerprint on` puts `pam_kenning.so fingerprint` after the face line, if
+  there is one, and `first` puts it in front of the face line; both in front of the
+  password (inlining `sudo` as above where its stack reaches `pam_fprintd.so`). The settings
+  page asks for `first` when Start with is Fingerprint, as the user pressing Apply has it:
+  `/etc/pam.d/sudo` is the same for everyone. It also asks again whenever the face line for
+  `sudo` changes, since that goes in front of the first auth line. In this
   mode the module asks only with a terminal (`PAM_TTY`), so a password piped to `sudo -S`
   never waits for the reader; asks the service `has-fingerprint` first, so a user without
   one, or locked out, goes straight to the password; and catches Ctrl+C while the reader
@@ -133,10 +138,43 @@ to take part. Kenning's dialog shows Password, Fingerprint and Face:
 
 `run0` and `pkexec` are polkit requests like any other and get the same dialog. The dialog
 shows a button for each method that is switched on and set up (`has-fingerprint`,
-`has-model`), also while it can't be used: locked out, the camera away, or the face
-waiting for a password after a restart. It starts with the preferred method if that one
-is usable, else with the other, and a method chosen while unusable says why and returns
-to the password.
+`has-model`), also while it can't be used: locked out, the camera away, the face waiting
+for a password after a restart, the lid closed, or the face outside a sign-in session
+(below). It starts with the preferred method if that one is usable, else with the other,
+and a method chosen while unusable says why and moves on as after a failure (below). The
+face's two refusals the dialog can tell itself (outside a sign-in session, the lid closed)
+are checked when it is chosen and said at once, without asking the service.
+
+On Plasma 6 the dialog runs under the user's service manager, outside any sign-in session,
+so with `abort_if_ssh` the service gives a face no token unless `allow_outside_session` is
+on. The dialog asks logind the same question about itself (`sd_pid_get_session`) and
+doesn't count the face as usable then, so the finger starts instead of a scan that can only
+be refused.
+
+## When a method fails
+
+Everywhere a face and a finger may both be used, they fall back to each other: the method
+the user starts with (Start with in the settings), then the other one if it can be used
+there and hasn't failed yet, then the password. A method that can't be used at all, being
+switched off for that place or refused by a rule below, is skipped, and the other one is
+the first. An explicit retry (Try Face Again) or another user starts over.
+
+- **Lock screen (add-on, Plasma 6.8):** Plasma reports a failed method (`failed`), or marks
+  it as not working when its PAM service answers "unavailable"; the add-on then switches
+  to the other method's button, or to the password. Typing while a face or finger is
+  awaited switches to the password at once, which doesn't count as a failure.
+- **Administrator prompts:** the dialog moves on 1.5 seconds after a failure, once the
+  animation has said why, to the first usable method that hasn't failed for this request.
+- **`sudo`:** each `pam_kenning.so` line that can't be used returns
+  `PAM_AUTHINFO_UNAVAIL` at once, so PAM goes on to the next line. A face refused outside a
+  sign-in session (Konsole on Plasma 6) is skipped this way, and the finger comes first.
+- **Login screen:** a login attempt there can't be cancelled; the form stays locked until
+  PAM answers. A failed face therefore offers the finger ("Use your fingerprint or type
+  your password") instead of starting it, where a reader waiting on its own would keep the
+  password box locked for up to `fingerprint/timeout`. A failed finger starts the face scan
+  1.5 seconds later (it lasts `video/timeout`, 4 seconds by default), unless the face failed already or the user
+  hasn't signed in since the computer started. The login screen can't read the user's
+  settings before sign-in, so it always starts with the face.
 
 ## Trust boundaries
 
@@ -286,6 +324,7 @@ These are where review would help most.
 | Where | What |
 |---|---|
 | `engine/native/src/pam_kenning.cpp` | the PAM module and the "at the computer" rule |
+| `engine/native/src/lid.h` | the closed-lid check, shared by the PAM module and the dialog |
 | `engine/native/src/service.h` | the socket protocol |
 | `engine/native/src/daemon.cpp` | the service: who may ask, after a restart, rate limit |
 | `engine/native/src/engine.cpp`, `pipeline.cpp` | camera, detection, recognition |
