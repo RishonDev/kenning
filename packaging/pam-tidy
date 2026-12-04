@@ -8,7 +8,8 @@
 #   pam-tidy lockscreen on | off | status   (Plasma 6.8+: its kde-face service; older: the kde service)
 #   pam-tidy fingerprint on | off | status  (the lock screen's Fingerprint method, kde-fingerprint)
 #   pam-tidy polkit on | off | status       (finger and face in Kenning's administrator prompt dialog)
-#   pam-tidy sudo-fingerprint on | off | status   (a finger in front of sudo's password)
+#   pam-tidy sudo-fingerprint on | first | off | status   (a finger in front of sudo's password;
+#                                                          first: in front of the face too)
 set -eu
 
 pam_dir=${PAM_DIR:-/etc/pam.d}
@@ -235,12 +236,13 @@ restore_inlined() { # service [keep Kenning's lines]
     echo "  kenning: put back the distribution's $file"
 }
 
-# sudo in a terminal: the finger after the face, which needs nothing from the user, and in front
-# of the password. pam_kenning.so asks only at a terminal, and Ctrl+C there goes on to the password.
+# sudo in a terminal: the finger in front of the password, after the face ("on") or in front of it
+# ("first"), as Start with in the settings has it; each falls back to the other, then the password.
+# pam_kenning.so asks only at a terminal, and Ctrl+C there goes on to the next.
 sudo_fingerprint() {
     local file=$pam_dir/sudo
     case "$1" in
-    on)
+    on | first)
         if [[ ! -e $file ]]; then
             [[ -e $vendor_pam_dir/sudo ]] || {
                 echo "  kenning: no sudo PAM service to add the fingerprint to" >&2
@@ -249,13 +251,34 @@ sudo_fingerprint() {
             cp "$vendor_pam_dir/sudo" "$file"
         fi
         inline_without_fprintd sudo
-        uses_finger "$file" && return 0
-        rewrite "$file" -v line="$finger_line" '
-            NR == FNR { if ($0 !~ /^[[:space:]]*#/ && /pam_kenning\.so/) last = FNR; next }
+        local was=off
+        uses_finger "$file" && was=on
+        # Put in place again each time: the face line may have been added in front of it since.
+        # In front of the first auth line, or Debian's "@include common-auth", which holds them.
+        awk '!($0 !~ /^[[:space:]]*#/ && /pam_kenning\.so[[:space:]]+fingerprint/)' "$file" > "$file.kenning-new"
+        awk -v line="$finger_line" -v first="$([[ $1 == first ]] && echo 1)" '
+            NR == FNR { if (!first && $0 !~ /^[[:space:]]*#/ && /pam_kenning\.so/) last = FNR; next }
             last && FNR == last { print; print line; next }
-            !last && !done && /^[[:space:]]*-?auth/ { print line; done = 1 }
-            { print }' "$file"
-        echo "  kenning: fingerprint for sudo switched on in $file"
+            !last && !done && /^[[:space:]]*(auth[[:space:]]|-auth[[:space:]]|@include[[:space:]]+common-auth([[:space:]]|$))/ { print line; done = 1 }
+            { print }' "$file.kenning-new" "$file.kenning-new" > "$file.kenning-new2"
+        rm "$file.kenning-new"
+        if ! uses_finger "$file.kenning-new2"; then
+            rm "$file.kenning-new2"
+            echo "  kenning: $file has no auth lines; fingerprint not added" >&2
+            return 1
+        fi
+        if cmp -s "$file.kenning-new2" "$file"; then
+            rm "$file.kenning-new2"
+            return 0
+        fi
+        chmod --reference="$file" "$file.kenning-new2"
+        chown --reference="$file" "$file.kenning-new2"
+        mv "$file.kenning-new2" "$file"
+        if [[ $was == on ]]; then
+            echo "  kenning: fingerprint for sudo moved $([[ $1 == first ]] && echo "in front of" || echo after) the face in $file"
+        else
+            echo "  kenning: fingerprint for sudo switched on in $file"
+        fi
         ;;
     off)
         if uses_finger "$file"; then
@@ -268,7 +291,7 @@ sudo_fingerprint() {
         uses_finger "$file" && echo "on" || echo "off"
         ;;
     *)
-        echo "usage: $0 sudo-fingerprint on|off|status" >&2
+        echo "usage: $0 sudo-fingerprint on|first|off|status" >&2
         return 1
         ;;
     esac
@@ -646,7 +669,7 @@ sudo-fingerprint)
     sudo_fingerprint "${2:-}"
     ;;
 *)
-    echo "usage: $0 tidy|migrate|remove|settings <old config.ini>|lockscreen|fingerprint|polkit|sudo-fingerprint on|off|status" >&2
+    echo "usage: $0 tidy|migrate|remove|settings <old config.ini>|lockscreen|fingerprint|polkit|sudo-fingerprint on|off|status (sudo-fingerprint also first)" >&2
     exit 1
     ;;
 esac

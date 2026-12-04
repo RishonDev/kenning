@@ -374,4 +374,46 @@ for layout in arch fedora; do
         result "pam-tidy: kde-face from $layout's kde-fingerprint" PASS ||
         result "pam-tidy: kde-face from $layout's kde-fingerprint" FAIL "got '$face'"
 done
+# sudo's finger after the face ("on", Start with Face) or in front of it ("first", Start with
+# Fingerprint), on this distribution's sudo: both in front of the password, either way round.
+if [[ -f /etc/pam.d/sudo || -f $vendor/sudo ]]; then
+    rm -rf /tmp/pamsudo /tmp/pamsudo-originals && mkdir -p /tmp/pamsudo
+    cp -a /etc/pam.d/. /tmp/pamsudo/ 2> /dev/null
+    [[ -f /tmp/pamsudo/sudo ]] || cp "$vendor/sudo" /tmp/pamsudo/sudo
+    # Face unlock as the settings page adds it, on its own: in front of the first auth line.
+    awk '!($0 !~ /^[[:space:]]*#/ && /pam_kenning\.so/)' /tmp/pamsudo/sudo > /tmp/pamsudo/sudo.new && mv /tmp/pamsudo/sudo.new /tmp/pamsudo/sudo
+    awk '!done && /^[[:space:]]*(-?auth[[:space:]]|@include[[:space:]]+common-auth)/ { print "auth       sufficient                  pam_kenning.so"; done = 1 } { print }' \
+        /tmp/pamsudo/sudo > /tmp/pamsudo/sudo.new && mv /tmp/pamsudo/sudo.new /tmp/pamsudo/sudo
+    sudo_finger() { PAM_DIR=/tmp/pamsudo VENDOR_PAM_DIR=$vendor KENNING_PAM_ORIGINALS=/tmp/pamsudo-originals bash /src/packaging/pam-tidy sudo-fingerprint "$1" 2>&1; }
+    # Kenning's lines in order, then whether they come before every other auth line.
+    sudo_order() {
+        local auth
+        auth=$(grep -Ev '^[[:space:]]*#' /tmp/pamsudo/sudo | grep -E '^[[:space:]]*(-?auth[[:space:]]|@include[[:space:]]+common-auth)')
+        echo "$(grep -o 'pam_kenning\.so\( fingerprint\)\?' <<< "$auth" | tr '\n' ' ')$(head -n "$(grep -c pam_kenning <<< "$auth")" <<< "$auth" | grep -vc pam_kenning)"
+    }
+    sudo_finger on > /dev/null
+    [[ $(sudo_order) == "pam_kenning.so pam_kenning.so fingerprint 0" ]] &&
+        result "pam-tidy: sudo finger after the face" PASS || result "pam-tidy: sudo finger after the face" FAIL "$(tr '\n' '|' < /tmp/pamsudo/sudo)"
+    sudo_finger first > /dev/null
+    [[ $(sudo_order) == "pam_kenning.so fingerprint pam_kenning.so 0" ]] &&
+        result "pam-tidy: sudo finger in front of the face" PASS || result "pam-tidy: sudo finger in front of the face" FAIL "$(tr '\n' '|' < /tmp/pamsudo/sudo)"
+    cp /tmp/pamsudo/sudo /tmp/pamsudo-before
+    out=$(sudo_finger first)
+    cmp -s /tmp/pamsudo/sudo /tmp/pamsudo-before && [[ -z $out ]] &&
+        result "pam-tidy: sudo finger already in place" PASS || result "pam-tidy: sudo finger already in place" FAIL "$out"
+    sudo_finger on > /dev/null
+    [[ $(sudo_order) == "pam_kenning.so pam_kenning.so fingerprint 0" ]] &&
+        result "pam-tidy: sudo finger back after the face" PASS || result "pam-tidy: sudo finger back after the face" FAIL "$(tr '\n' '|' < /tmp/pamsudo/sudo)"
+    # Without face unlock for sudo: the finger alone, in front of the password.
+    sudo_finger off > /dev/null
+    awk '!($0 !~ /^[[:space:]]*#/ && /pam_kenning\.so/)' /tmp/pamsudo/sudo > /tmp/pamsudo/sudo.new && mv /tmp/pamsudo/sudo.new /tmp/pamsudo/sudo
+    sudo_finger first > /dev/null
+    [[ $(sudo_order) == "pam_kenning.so fingerprint 0" ]] &&
+        result "pam-tidy: sudo finger without the face" PASS || result "pam-tidy: sudo finger without the face" FAIL "$(tr '\n' '|' < /tmp/pamsudo/sudo)"
+    sudo_finger off > /dev/null
+    grep -Eq '^[^#]*pam_kenning\.so' /tmp/pamsudo/sudo &&
+        result "pam-tidy: sudo finger off" FAIL "$(tr '\n' '|' < /tmp/pamsudo/sudo)" || result "pam-tidy: sudo finger off" PASS
+else
+    result "pam-tidy: sudo finger order" SKIP "no sudo PAM file in this container"
+fi
 echo "   PAM files here: $(ls /etc/pam.d | tr '\n' ' ')"
