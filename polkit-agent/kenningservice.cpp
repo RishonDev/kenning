@@ -5,13 +5,17 @@
 #include "kenningservice.h"
 
 #include "config.h"
+#include "lid.h"
 #include "service.h"
 
 #include <QCoreApplication>
 #include <QFile>
 #include <QPointer>
 
+#include <systemd/sd-login.h>
+
 #include <algorithm>
+#include <cstdlib>
 #include <initializer_list>
 #include <thread>
 
@@ -33,6 +37,29 @@ bool polkitTakesGrants()
     return false;
 }
 
+// Whether this dialog runs in a sign-in session, as the service checks it (daemon.cpp, peerInSession).
+bool inSession()
+{
+    char *session = nullptr;
+    const bool found = sd_pid_get_session(0, &session) >= 0 && session;
+    std::free(session);
+    return found;
+}
+
+KenningService::FaceRefusal refusalFor(const FaceUnlock::Config &config)
+{
+    // On Plasma 6 this dialog runs outside a sign-in session, where the service gives a face no
+    // token unless "For sudo and administrator prompts outside a sign-in session" is ticked
+    // (daemon.cpp, grant()).
+    if (config.boolean("core/abort_if_ssh", true) && !config.boolean("core/allow_outside_session", false) && !inSession()) {
+        return KenningService::FaceRefusal::OutsideSession;
+    }
+    if (config.boolean("core/abort_if_lid_closed", true) && FaceUnlock::lidClosed()) {
+        return KenningService::FaceRefusal::LidClosed;
+    }
+    return KenningService::FaceRefusal::None;
+}
+
 // Runs f in the main thread, if the service object still exists by then.
 template<typename F>
 void deliver(const QPointer<KenningService> &service, F f)
@@ -46,6 +73,11 @@ void deliver(const QPointer<KenningService> &service, F f)
         },
         Qt::QueuedConnection);
 }
+}
+
+KenningService::FaceRefusal KenningService::faceRefusal()
+{
+    return refusalFor(FaceUnlock::Config());
 }
 
 KenningService::~KenningService()
@@ -76,9 +108,13 @@ void KenningService::findMethods(const QString &user)
                 offer(QStringLiteral("fingerprint"), FaceUnlock::askService("has-fingerprint", name, FaceUnlock::quickTimeoutSeconds), {FaceUnlock::LockedOut});
             }
             if (config.boolean("polkit/face", false) && !config.boolean("core/disabled", false)) {
-                offer(QStringLiteral("face"),
-                      FaceUnlock::askService("has-model", name, FaceUnlock::quickTimeoutSeconds),
-                      {FaceUnlock::LockedOut, FaceUnlock::NoCamera, FaceUnlock::NeedsPassword});
+                const int model = FaceUnlock::askService("has-model", name, FaceUnlock::quickTimeoutSeconds);
+                // Set up, but refused here now: not ready, so the finger starts instead.
+                if (model == FaceUnlock::Recognized && refusalFor(config) != KenningService::FaceRefusal::None) {
+                    methods << QStringLiteral("face");
+                } else {
+                    offer(QStringLiteral("face"), model, {FaceUnlock::LockedOut, FaceUnlock::NoCamera, FaceUnlock::NeedsPassword});
+                }
             }
         }
         deliver(self, [user, methods, ready](KenningService *service) {

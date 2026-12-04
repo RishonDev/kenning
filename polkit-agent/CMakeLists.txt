@@ -25,6 +25,10 @@ set(STOCK_POLKIT_AGENT ${KDE_INSTALL_FULL_LIBEXECDIR}/polkit-kde-authentication-
 set(KENNING_SYSTEM_CONFIG ${CMAKE_INSTALL_FULL_SYSCONFDIR}/xdg/kenningrc)
 configure_file(agentconfig.h.cmake ${CMAKE_CURRENT_BINARY_DIR}/agentconfig.h)
 
+# logind: whether the dialog runs in a sign-in session, as Kenning's service checks
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(LIBSYSTEMD REQUIRED IMPORTED_TARGET libsystemd)
+
 add_definitions(-DQT_NO_KEYWORDS)
 qt_add_dbus_adaptor(agent_SRCS org.kde.Polkit1AuthAgent.xml policykitlistener.h PolicyKitListener)
 
@@ -51,6 +55,7 @@ target_link_libraries(kenning-polkit-agent
     Qt::Quick
     Qt::Widgets
     PolkitQt6-1::Agent
+    PkgConfig::LIBSYSTEMD
 )
 install(TARGETS kenning-polkit-agent DESTINATION ${KENNING_LIBEXECDIR})
 

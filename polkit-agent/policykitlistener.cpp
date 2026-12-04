@@ -551,6 +551,20 @@ void PolicyKitListener::selectMethod(const QString &method)
         tryAgain();
         return;
     }
+    // A face the service would refuse here whatever the camera sees: why, at once, then on as
+    // after any failure (m_failureTimer).
+    if (method == face) {
+        const KenningService::FaceRefusal refusal = KenningService::faceRefusal();
+        if (refusal != KenningService::FaceRefusal::None) {
+            m_failure = refusal == KenningService::FaceRefusal::OutsideSession
+                ? i18n("Not allowed outside a sign-in session. Change this in Face & Fingerprint settings.")
+                : i18n("The lid is closed");
+            m_dialog->setMethodStatus(m_failure);
+            m_dialog->setMethodState(Failed);
+            m_failureTimer->start();
+            return;
+        }
+    }
     m_dialog->setMethodStatus(method == fingerprint ? i18n("Place your finger on the fingerprint reader") : i18n("Look at the camera…"));
     m_kenning->requestGrant(kenningUser(), method);
 }
