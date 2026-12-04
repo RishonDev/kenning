@@ -377,7 +377,8 @@ KCM.SimpleKCM {
             Kirigami.FormData.isSection: true
         }
 
-        // Where face and fingerprint are both offered: the lock screen and administrator prompts.
+        // Where face and fingerprint are both offered: the lock screen, administrator prompts and sudo.
+        // Each falls back to the other, then the password; the login screen always starts with the face.
         RowLayout {
             Kirigami.FormData.label: i18n("Start with:")
             visible: kcm.fingerprintReader
@@ -390,11 +391,13 @@ KCM.SimpleKCM {
                 onActivated: kcm.setValue("user/startMethod", methods[currentIndex])
             }
             Kirigami.ContextualHelpButton {
-                toolTipText: startMethod.currentIndex === 2
-                    ? i18n("The lock screen and administrator prompts start with face or fingerprint, whichever you used there last time. Your password always works.")
+                toolTipText: (startMethod.currentIndex === 2
+                    ? i18n("The lock screen and administrator prompts start with face or fingerprint, whichever you used there last time, then try the other one, then ask for your password. sudo looks for your face first.")
                     : startMethod.currentIndex === 1
-                    ? i18n("The lock screen and administrator prompts read your finger first. On the lock screen, if your finger isn't read in time, it looks for your face. Your password always works.")
-                    : i18n("The lock screen and administrator prompts look for your face first; choose Fingerprint or type your password instead at any time.")
+                    ? i18n("The lock screen, administrator prompts and sudo read your finger first. If it isn't recognized, they look for your face, then ask for your password. Where your finger can't be used, your face comes first.")
+                    : i18n("The lock screen, administrator prompts and sudo look for your face first. If it isn't recognized, they wait for your finger, then ask for your password. Where your face can't be used, your finger comes first."))
+                    + " " + i18n("The login screen always starts with your face. Your password always works.")
+                    + (settings["pam/sudo-fingerprint"] ? " " + i18n("sudo is set up for everyone on this computer, so changing this asks for the administrator password.") : "")
             }
         }
 

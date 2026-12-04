@@ -429,8 +429,14 @@ ActionReply FaceUnlockHelper::save(const QVariantMap &args)
     if (pam.contains(QStringLiteral("fingerprint")) && !pamTidy(QStringLiteral("fingerprint"), pam.value(QStringLiteral("fingerprint")).toBool())) {
         return undo(QStringLiteral("Could not switch the lock screen's Fingerprint method"));
     }
-    if (const QString key = QStringLiteral("sudo-fingerprint"); pam.contains(key) && !pamTidy(key, pam.value(key).toBool())) {
-        return undo(QStringLiteral("Could not update /etc/pam.d/sudo"));
+    // sudo's finger: on or off, or "on"/"first" to put it after or in front of the face.
+    if (const QString key = QStringLiteral("sudo-fingerprint"); pam.contains(key)) {
+        const QVariant value = pam.value(key);
+        const QString state = value.typeId() == QMetaType::Bool ? (value.toBool() ? QStringLiteral("on") : QStringLiteral("off")) : value.toString();
+        if (!QStringList{QStringLiteral("on"), QStringLiteral("first"), QStringLiteral("off")}.contains(state)
+            || QProcess::execute(FaceUnlock::pamTidy, {key, state}) != 0) {
+            return undo(QStringLiteral("Could not update /etc/pam.d/sudo"));
+        }
     }
     // Administrator prompts take Kenning's token when either the finger or the face may give one.
     if (engine.contains(QStringLiteral("polkit/face")) || engine.contains(QStringLiteral("polkit/fingerprint"))) {
