@@ -16,7 +16,7 @@ from pathlib import Path
 # VERSION changes whenever the edits do, so an older patch is redone from the saved original.
 MARKER = "kenning lock screen patch"
 LEGACY_MARKERS = ("lazysetup face unlock", "plasma-faceunlock lock screen patch")
-VERSION = "face unlock patch 19"
+VERSION = "face unlock patch 20"
 
 RESTORE = len(sys.argv) > 1 and sys.argv[1] == "--restore"
 if RESTORE:
@@ -118,15 +118,36 @@ UI_FUNCTION = ("""    property string pendingPassword
     readonly property int preferredMethod: config.useLastMethod ? -1
                                            : config.preferredMethod === "fingerprint" ? 1 : 3
     property bool faceOffered: false
+    property bool fingerprintOffered: false
     signal switchMethod(int type)
+
+    // Failed since the last fresh start: each method falls back to the other once, then to the password.
+    property bool faceFailed: false
+    property bool fingerprintFailed: false
 
     // Switching deletes the current authenticator, so wait for its signal to return.
     function switchMethodLater(type) {{
         Qt.callLater(() => lockScreenUi.switchMethod(type));
     }}
 
+    // Start with not used here (unticked in the settings, or not working): the other one, if there is one.
+    function startOtherMethod() {{
+        if (preferredMethod === -1 || (preferredMethod === 3 ? faceOffered : fingerprintOffered)) {{
+            return;
+        }}
+        const other = preferredMethod === 3 ? 1 : 3;
+        if ((other === 1 ? fingerprintOffered : faceOffered) && authenticator.authenticator !== other) {{
+            switchMethod(other);
+            if (other === 1) {{
+                fingerprintStartTimer.tries = 0;
+                fingerprintStartTimer.restart();
+            }}
+        }}
+    }}
+
     // Plasma starts the fingerprint reader before its PAM worker is ready and doesn't retry.
     Timer {{
+        id: fingerprintStartTimer
         property int tries: 0
         interval: 500
         repeat: true
@@ -143,24 +164,26 @@ UI_FUNCTION = ("""    property string pendingPassword
     // Kenning's reason the last fingerprint failed, kept for the message after switching.
     property string fingerprintError
 
-    // Fingerprint failed. Started first by preference: fall back to the face and the password.
-    // Chosen by the user: back to the password, the animation saying why; the Fingerprint button tries again.
+    // Fingerprint failed: on to the face, unless it failed already. Else back to the password, the
+    // animation saying why; the Fingerprint button tries again.
     function fingerprintFallback() {{
         const reason = fingerprintError;
         fingerprintError = "";
         fingerprintRetryTimer.stop();
-        if (lockScreenUi.preferredMethod !== 1) {{
+        fingerprintFailed = true;
+        const toFace = faceOffered && !faceFailed;
+        if (!toFace) {{
             scanMethod = "fingerprint";
             faceState = 3;
             faceMessage = reason || i18nc("@info:status", "Fingerprint not recognized");
             faceResetTimer.restart();
+            // Waking the screen, or Try Face Again, starts over with the face if it was tried.
+            faceNeedsRetry = faceFailed;
         }}
         Qt.callLater(() => {{
-            if (lockScreenUi.preferredMethod === 1) {{
-                lockScreenUi.switchMethod(lockScreenUi.faceOffered ? 3 : 0);
+            lockScreenUi.switchMethod(toFace ? 3 : 0);
+            if (toFace) {{
                 lockScreenUi.handleMessage(i18nc("@info:status", "Fingerprint not recognized. Look at the camera or type your password."));
-            }} else {{
-                lockScreenUi.switchMethod(0);
             }}
         }});
     }}
@@ -210,13 +233,22 @@ UI_FUNCTION = ("""    property string pendingPassword
         }}
     }}
 
-    // Plasma's Face method failed: fall back to the password instead of Plasma's immediate retry.
+    // Plasma's Face method failed: on to the fingerprint, unless it failed already, else to the
+    // password, instead of Plasma's immediate retry.
     function faceFallback() {{
         if (faceState !== 3) {{
             handleFaceMessage("Failure, general abort");
         }}
-        faceNeedsRetry = true;
-        switchMethodLater(0);
+        faceFailed = true;
+        const toFingerprint = fingerprintOffered && !fingerprintFailed;
+        // Waking the screen, or Try Face Again, scans again only once the fingerprint is done too.
+        faceNeedsRetry = !toFingerprint;
+        Qt.callLater(() => {{
+            lockScreenUi.switchMethod(toFingerprint ? 1 : 0);
+            if (toFingerprint) {{
+                lockScreenUi.handleMessage(i18nc("@info:status", "Face not recognized. Use your fingerprint or type your password."));
+            }}
+        }});
     }}
 
     function handleFaceMessage(msg) {{
@@ -264,6 +296,9 @@ UI_FUNCTION = ("""    property string pendingPassword
             return false;
         }}
         faceNeedsRetry = false;
+        // A fresh start: the fingerprint is a fallback again if this scan fails.
+        faceFailed = false;
+        fingerprintFailed = false;
         if (authenticator.authenticator === 0 && faceOffered) {{
             switchMethod(3);
             return true;
@@ -334,6 +369,9 @@ UI_METHOD = ("""                            Component.onCompleted: {
                                 if (type === 3) {
                                     lockScreenUi.faceOffered = functional
                                 }
+                                if (type === 1) {
+                                    lockScreenUi.fingerprintOffered = functional
+                                }
                                 if (type === lockScreenUi.preferredMethod) {
                                     clicked()
                                 } else if (checked) {
@@ -344,6 +382,8 @@ UI_METHOD = ("""                            Component.onCompleted: {
                                         }
                                     })
                                 }
+                                // Once every button exists (run once however many ask).
+                                Qt.callLater(lockScreenUi.startOtherMethod)
                             }
 
                             Connections {
@@ -362,7 +402,7 @@ UI_METHOD_NAMES = ("""                            icon.name: iconName
                             text: tooltip
 """)
 
-# A method that stops working falls back: the face quietly to the password, fingerprint to the face.
+# A method that stops working counts as failed: on to the other one (the face quietly), then the password.
 UI_DEFUNCT = ("""                            onFunctionalChanged: {
                                 if (functional) {
                                     return
@@ -374,13 +414,17 @@ UI_DEFUNCT = ("""                            onFunctionalChanged: {
                                 if (type === 3) {
                                     lockScreenUi.faceOffered = false
                                     if (authenticator.authenticator === 3) {
-                                        lockScreenUi.switchMethodLater(0)
+                                        lockScreenUi.faceFailed = true
+                                        lockScreenUi.switchMethodLater(lockScreenUi.fingerprintOffered && !lockScreenUi.fingerprintFailed ? 1 : 0)
                                         return
                                     }
                                 }
-                                if (type === 1 && authenticator.authenticator === 1 && lockScreenUi.preferredMethod === 1) {
-                                    lockScreenUi.fingerprintFallback()
-                                    return
+                                if (type === 1) {
+                                    lockScreenUi.fingerprintOffered = false
+                                    if (authenticator.authenticator === 1) {
+                                        lockScreenUi.fingerprintFallback()
+                                        return
+                                    }
                                 }
 """)
 
