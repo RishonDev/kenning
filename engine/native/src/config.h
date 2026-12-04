@@ -35,6 +35,14 @@ inline constexpr const char *pamModuleFile = KENNING_PAM_DIR "/pam_kenning.so";
 inline constexpr const char *detectorModel = KENNING_DATADIR "/models/face_detection_yunet_2023mar.onnx";
 inline constexpr const char *recognizerModel = KENNING_DATADIR "/models/face_recognition_sface_2021dec.onnx";
 
+// The service's records, in /run like pam_faillock's: kept across service restarts, cleared at reboot.
+#ifndef KENNING_RUNDIR
+#define KENNING_RUNDIR "/run/kenning"
+#endif
+inline constexpr const char *failuresPath = KENNING_RUNDIR "/failures";
+inline constexpr const char *fingerprintFailuresPath = KENNING_RUNDIR "/fingerprint-failures";
+inline constexpr const char *signedInPath = KENNING_RUNDIR "/signed-in";
+
 // Exit codes shared with Howdy's compare.py
 enum ExitCode {
     Recognized = 0,

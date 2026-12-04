@@ -148,6 +148,14 @@ service reads the caller's identity from the kernel (`SO_PEERCRED`) and answers 
 Set Up (`enroll`) and the polkit token checks (`has-grant`, `use-grant`) are root only;
 asking for a token (`grant`) is for the user's own account only.
 
+`test` (`sudo kenning test`) is root only too. It sends back the score and timings, and a
+score would tell anyone else how close a photo comes. As a scan for debugging, it ignores
+the password after a restart and lockouts, and a failure isn't counted. `kenning compare`
+is an ordinary `compare`, with sign-in's rules. Every scan therefore runs in the
+service's sandbox, and OpenCV never handles camera frames as root, unless an administrator
+asks for it with `sudo kenning test --as-root`: that runs the engine in the command itself,
+for when the service won't start or a debugger needs the scan in its own process.
+
 A request about another user is refused (code 12), except `password-first <user>`: the
 login screen asks it so it can go straight to the password after a restart, and it only
 says whether that user has signed in since boot, which `last` shows anyone anyway. It reads one short line per
@@ -256,9 +264,9 @@ These are where review would help most.
   false rejects across people, cameras, glasses and lighting are unknown. The 6.0
   threshold (cosine similarity 0.4) is slightly stricter than the 0.363 in OpenCV's
   SFace sample, and was tested on one person.
-- **`sudo kenning test` and `kenning compare` run the engine as root**, so OpenCV
-  handles camera frames with root rights there. Set Up, the settings page's test and
-  sign-in all go through the sandboxed service; these two are for debugging by hand.
+- **`sudo kenning test --as-root` runs the engine as root**, outside the sandbox, so
+  OpenCV handles camera frames with root rights there. It is only for debugging, and
+  only when asked for: without the flag, the test scans in the service.
 - **A polkit token isn't tied to one request.** It is tied to the dialog that got it (only
   that dialog knows it) and lasts 15 seconds. PAM modules in polkit's helper can't see
   which request they are checking, so the token can't name one.
@@ -287,7 +295,9 @@ These are where review would help most.
 |---|---|
 | `engine/native/src/pam_kenning.cpp` | the PAM module and the "at the computer" rule |
 | `engine/native/src/service.h` | the socket protocol |
-| `engine/native/src/daemon.cpp` | the service: who may ask, after a restart, rate limit |
+| `engine/native/src/daemon.cpp` | the service's socket: connections, request deadline |
+| `engine/native/src/server.cpp` | the service's answers: who may ask, after a restart, rate limit |
+| `autotests/servertest.cpp`, `autotests/clitest.cpp` | the service's answers and the `kenning` command, with paths inside the build tree |
 | `engine/native/src/engine.cpp`, `pipeline.cpp` | camera, detection, recognition |
 | `engine/native/src/fingerprint.cpp` | fingerprints through fprintd |
 | `engine/native/src/grants.h` | polkit tokens |

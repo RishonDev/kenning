@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <sstream>
 
 namespace FaceUnlock
 {
@@ -131,6 +132,26 @@ ScanResult compare(const Config &config, const std::string &user, const std::fun
     }
     stats.darkFrames += blackFrames;
     return {.code = Timeout, .bestScore = best, .message = "Failure, timeout reached", .stats = stats};
+}
+
+std::vector<std::string> scanReport(const ScanResult &result, const Config &config)
+{
+    const ScanStats &stats = result.stats;
+    std::vector<std::string> lines{result.message};
+    const auto add = [&lines](const auto &...parts) {
+        std::ostringstream line;
+        (line << ... << parts);
+        lines.push_back(line.str());
+    };
+    add("  best score       ", result.bestScore, " (needs ", config.number("video/certainty", 6.0), " or lower)");
+    add("  frames           ", stats.frames, " read, ", stats.darkFrames, " too dark, ", stats.brightFrames, " too bright, ", stats.faceFrames, " with a face");
+    add("  face confidence  ", stats.bestDetection, " (detector keeps ", config.number("video/detection_threshold", 0.8), " or higher)");
+    add("  camera open      ", stats.cameraMs, " ms");
+    add("  networks load    ", stats.networksMs, " ms");
+    add("  first frame      ", stats.firstFrameMs, " ms after start");
+    add("  detection        ", stats.detectMs, " ms total");
+    add("  encoding         ", stats.encodeMs, " ms total");
+    return lines;
 }
 
 namespace
