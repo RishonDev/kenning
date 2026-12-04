@@ -23,7 +23,7 @@ using namespace FaceUnlock;
 namespace
 {
 const std::string user = "nobody"; // on every distribution, and never signed in
-constexpr Peer root{.uid = 0, .pid = 0};
+constexpr Peer root{.uid = 0};
 
 uid_t userUid()
 {
@@ -31,12 +31,13 @@ uid_t userUid()
     return entry ? entry->pw_uid : 0;
 }
 
-void writeConfig(const std::string &core)
+void writeConfig(const std::string &core, const std::string &more = {})
 {
     std::ofstream(configPath) << "[core]\n"
                               << core << "\n[video]\n"
                               << "device_path = /dev/null\n"
-                              << "timeout = 1\n";
+                              << "timeout = 1\n"
+                              << more;
 }
 
 void writeFaceModel()
@@ -113,7 +114,7 @@ private Q_SLOTS:
     {
         Service service;
         // Even the user asking about their own face: the score would tell them how close a photo comes.
-        const Peer ownAccount{.uid = userUid(), .pid = 0};
+        const Peer ownAccount{.uid = userUid()};
 
         QCOMPARE(ask(service, ownAccount, "test " + user), std::vector<std::string>{"12"});
     }
@@ -160,6 +161,19 @@ private Q_SLOTS:
         QCOMPARE(ask(service, root, "compare " + user), std::vector<std::string>{"14"});
         // Scans regardless: here the missing networks make it fail, after the lockout would have stopped it.
         QCOMPARE(ask(service, root, "test " + user).back(), std::string("1"));
+    }
+
+    // Without a pidfd the service can't tell where the asker runs (an old kernel), so the asker
+    // doesn't count as at the computer, whatever its process ID or its user's other sessions say.
+    void grantFailsClosedWithoutAPidfd()
+    {
+        writeConfig("password_after_boot = false\nallow_outside_session = true", "[polkit]\nface = true\n");
+        Service service;
+        const passwd *me = getpwuid(geteuid());
+        QVERIFY(me);
+        const Peer asker{.uid = me->pw_uid, .pidfd = -1};
+
+        QCOMPARE(ask(service, asker, std::string("grant ") + me->pw_name + " face"), std::vector<std::string>{"12"});
     }
 };
 

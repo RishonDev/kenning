@@ -24,6 +24,11 @@
 #include <thread>
 #include <unistd.h>
 
+// Linux 6.5; older C library headers lack it.
+#ifndef SO_PEERPIDFD
+#define SO_PEERPIDFD 77
+#endif
+
 namespace FaceUnlock
 {
 namespace
@@ -179,18 +184,27 @@ int runDaemon()
             close(client);
             continue;
         }
-        std::thread([&service, &arriving, &connections, client, peer, deadline] {
+        // Taken when the asker connected, so it stays theirs even if they exit; -1 before Linux 6.5.
+        int pidfd = -1;
+        socklen_t pidfdSize = sizeof(pidfd);
+        if (getsockopt(client, SOL_SOCKET, SO_PEERPIDFD, &pidfd, &pidfdSize) != 0) {
+            pidfd = -1;
+        }
+        std::thread([&service, &arriving, &connections, client, peer, pidfd, deadline] {
             const std::optional<Request> request = receiveRequest(client, deadline);
             arriving.leave(peer.uid);
             // Nothing a request does may end the service for everyone else.
             try {
-                service.serve(client, Peer{.uid = peer.uid, .pid = peer.pid}, request);
+                service.serve(client, Peer{.uid = peer.uid, .pidfd = pidfd}, request);
             } catch (const std::exception &error) {
                 std::cerr << "kenning daemon: request failed: " << error.what() << std::endl;
                 reply(client, Error);
             } catch (...) {
                 std::cerr << "kenning daemon: request failed" << std::endl;
                 reply(client, Error);
+            }
+            if (pidfd >= 0) {
+                close(pidfd);
             }
             close(client);
             --connections;
