@@ -16,7 +16,7 @@ from pathlib import Path
 # VERSION changes whenever the edits do, so an older patch is redone from the saved original.
 MARKER = "kenning lock screen patch"
 LEGACY_MARKERS = ("lazysetup face unlock", "plasma-faceunlock lock screen patch")
-VERSION = "face unlock patch 20"
+VERSION = "face unlock patch 21"
 
 RESTORE = len(sys.argv) > 1 and sys.argv[1] == "--restore"
 if RESTORE:
@@ -290,16 +290,29 @@ UI_FUNCTION = ("""    property string pendingPassword
     // pam_howdy runs once per PAM conversation, so a new scan needs a fresh one. Never while typing.
     property bool faceNeedsRetry: false
 
+    // The fingerprint only took over from a failed face: the face comes first again next time.
+    function fingerprintStandsIn() {{
+        return authenticator.authenticator === 1 && preferredMethod !== 1 && faceFailed && faceOffered;
+    }}
+
+    // Plasma 6.8.4 stops the reader when the screen goes dark, without reporting a failure.
+    function screenWentDark() {{
+        if (!authenticator.unlocked && fingerprintStandsIn()) {{
+            faceNeedsRetry = true;
+        }}
+    }}
+
     // Returns whether a new scan was started.
     function rescanFace() {{
         if (authenticator.unlocked || mainBlock.mainPasswordBox.text.length > 0) {{
             return false;
         }}
+        const switchToFace = fingerprintStandsIn() || (authenticator.authenticator === 0 && faceOffered);
         faceNeedsRetry = false;
         // A fresh start: the fingerprint is a fallback again if this scan fails.
         faceFailed = false;
         fingerprintFailed = false;
-        if (authenticator.authenticator === 0 && faceOffered) {{
+        if (switchToFace) {{
             switchMethod(3);
             return true;
         }}
@@ -464,11 +477,14 @@ UI_WAKE = ("""            } else if (uiVisible) {
 # Plasma 6.8.4 stops authenticating while the screen is dark, so it only starts on waking.
 UI_WAKE_6_8_4 = ("""            if (uiVisible) {
                 authenticator.startAuthenticating();
-            } else {""", """            if (uiVisible) {
+            } else {
+                authenticator.stopAuthenticating();""", """            if (uiVisible) {
                 if (!(lockScreenUi.faceNeedsRetry && lockScreenUi.rescanFace())) {
                     authenticator.startAuthenticating();
                 }
-            } else {""")
+            } else {
+                lockScreenUi.screenWentDark();
+                authenticator.stopAuthenticating();""")
 
 # Typing a password drops the pending face retry, so the keypress that wakes the screen doesn't scan.
 UI_KEYS = ("""        Keys.onPressed: event => {

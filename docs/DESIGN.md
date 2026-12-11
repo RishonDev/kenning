@@ -162,7 +162,9 @@ the first. An explicit retry (Try Face Again) or another user starts over.
 - **Lock screen (add-on, Plasma 6.8):** Plasma reports a failed method (`failed`), or marks
   it as not working when its PAM service answers "unavailable"; the add-on then switches
   to the other method's button, or to the password. Typing while a face or finger is
-  awaited switches to the password at once, which doesn't count as a failure.
+  awaited switches to the password at once, which doesn't count as a failure. Plasma 6.8.4
+  stops the reader when the screen goes dark; if the finger had only taken over from a
+  failed face, waking the screen starts with the face again.
 - **Administrator prompts:** the dialog moves on 1.5 seconds after a failure, once the
   animation has said why, to the first usable method that hasn't failed for this request.
 - **`sudo`:** each `pam_kenning.so` line that can't be used returns
@@ -172,8 +174,9 @@ the first. An explicit retry (Try Face Again) or another user starts over.
   PAM answers. A failed face therefore offers the finger ("Use your fingerprint or type
   your password") instead of starting it, where a reader waiting on its own would keep the
   password box locked for up to `fingerprint/timeout`. A failed finger starts the face scan
-  1.5 seconds later (it lasts `video/timeout`, 4 seconds by default), unless the face failed already or the user
-  hasn't signed in since the computer started. The login screen can't read the user's
+  1.5 seconds later (it lasts `video/timeout`, 4 seconds by default), unless the face failed already, the user
+  hasn't signed in since the computer started, or the face isn't used there by itself (face
+  unlock or "Look for my face right away" is off). The login screen can't read the user's
   settings before sign-in, so it always starts with the face.
 
 ## Trust boundaries

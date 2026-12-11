@@ -181,10 +181,14 @@ index e6c7851..2294618 100644
  private slots:
      void connected();
 diff --git a/src/frontend/greeter/main.cpp b/src/frontend/greeter/main.cpp
-index cbb37eb..70aa6ad 100644
+index cbb37eb..2a2cce8 100644
 --- a/src/frontend/greeter/main.cpp
 +++ b/src/frontend/greeter/main.cpp
-@@ -9,10 +9,13 @@
+@@ -6,13 +6,17 @@
+ 
+ #include <QCommandLineOption>
+ #include <QCommandLineParser>
++#include <QFile>
  #include <QGuiApplication>
  #include <QObject>
  #include <QQmlContext>
@@ -198,7 +202,7 @@ index cbb37eb..70aa6ad 100644
  #include <KLocalizedQmlContext>
  #include <KLocalizedString>
  #include <LayerShellQt/Window>
-@@ -29,6 +32,52 @@
+@@ -29,6 +33,73 @@
  #include "plasmaloginsettings.h"
  #include "stateconfig.h"
  
@@ -248,10 +252,31 @@ index cbb37eb..70aa6ad 100644
 +    }
 +};
 +
++// Whether a face can sign in here: Kenning is in the login screen's PAM service and face
++// unlock isn't switched off. Scanning without it would only be a failed login.
++static bool faceUsable()
++{
++    const KConfig config(QStringLiteral("/etc/kenning/config.ini"), KConfig::SimpleConfig);
++    if (config.group(QStringLiteral("core")).readEntry("disabled", false)) {
++        return false;
++    }
++    QFile pam(QStringLiteral("/etc/pam.d/plasmalogin"));
++    if (!pam.open(QIODevice::ReadOnly)) {
++        return false;
++    }
++    while (!pam.atEnd()) {
++        const QByteArray line = pam.readLine().trimmed();
++        if (!line.startsWith('#') && line.contains("pam_kenning.so")) {
++            return true;
++        }
++    }
++    return false;
++}
++
  class LoginGreeter : public QObject
  {
      Q_OBJECT
-@@ -132,6 +181,15 @@ int main(int argc, char *argv[])
+@@ -132,6 +203,16 @@ int main(int argc, char *argv[])
      qmlRegisterSingletonInstance("org.kde.plasma.login", 0, 1, "BlurScreenBridge", new BlurScreenBridge);
      qmlRegisterType<GreeterEventFilter>("org.kde.plasma.login", 0, 1, "GreeterEventFilter");
  
@@ -259,6 +284,7 @@ index cbb37eb..70aa6ad 100644
 +    const KConfig faceUnlockConfig(QStringLiteral("/etc/xdg/kenningrc"), KConfig::SimpleConfig);
 +    auto *faceUnlock = new QQmlPropertyMap(&app);
 +    faceUnlock->insert(QStringLiteral("animationStyle"), faceUnlockConfig.group(QStringLiteral("Appearance")).readEntry("AnimationStyle", QStringLiteral("hello")));
++    faceUnlock->insert(QStringLiteral("face"), faceUsable());
 +    faceUnlock->insert(QStringLiteral("autoScan"), faceUnlockConfig.group(QStringLiteral("LoginScreen")).readEntry("AutoScan", true));
 +    faceUnlock->insert(QStringLiteral("fingerprint"), faceUnlockConfig.group(QStringLiteral("LoginScreen")).readEntry("Fingerprint", false));
 +    qmlRegisterSingletonInstance("org.kde.plasma.login", 0, 1, "FaceUnlockConfig", faceUnlock);
@@ -342,7 +368,7 @@ index c327ea4..9a92040 100644
  Q_SIGNALS:
      void informationMessage(const QString &message);
 diff --git a/src/frontend/greeter/qml/GreeterState.qml b/src/frontend/greeter/qml/GreeterState.qml
-index f3233e1..5c0df76 100644
+index f3233e1..f1c61c1 100644
 --- a/src/frontend/greeter/qml/GreeterState.qml
 +++ b/src/frontend/greeter/qml/GreeterState.qml
 @@ -18,6 +18,13 @@ Item {
@@ -465,7 +491,7 @@ index f3233e1..5c0df76 100644
      }
  
      property var lastLoggedInSessions: {
-@@ -218,10 +301,65 @@ Item {
+@@ -218,10 +301,67 @@ Item {
              PlasmaLogin.StateConfig.lastLoggedInUser = greeterState.lastLoggedInUser;
              setLastLoggedInSessionForUser(greeterState.lastLoggedInUser, greeterState.lastLoggedInSession);
              PlasmaLogin.StateConfig.save();
@@ -490,8 +516,10 @@ index f3233e1..5c0df76 100644
 +                greeterState.faceFailed = true;
 +            } else if (greeterState.attemptMethod === "fingerprint") {
 +                greeterState.fingerprintFailed = true;
-+                // After a restart Kenning wants the password before the face.
-+                if (!greeterState.faceFailed && !PlasmaLogin.FaceUnlockService.passwordFirst(greeterState.lastLoggedInUser)) {
++                // Not if the face is off here or only scanned on request, and after a restart
++                // Kenning wants the password before the face.
++                if (!greeterState.faceFailed && PlasmaLogin.FaceUnlockConfig.face && PlasmaLogin.FaceUnlockConfig.autoScan
++                        && !PlasmaLogin.FaceUnlockService.passwordFirst(greeterState.lastLoggedInUser)) {
 +                    fallbackTimer.restart();
 +                }
 +            }
