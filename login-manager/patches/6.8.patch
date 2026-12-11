@@ -560,10 +560,10 @@ index f3233e1..f1c61c1 100644
      }
  }
 diff --git a/src/frontend/greeter/qml/Login.qml b/src/frontend/greeter/qml/Login.qml
-index e222c88..b388a77 100644
+index e222c88..8a001ed 100644
 --- a/src/frontend/greeter/qml/Login.qml
 +++ b/src/frontend/greeter/qml/Login.qml
-@@ -31,8 +31,57 @@ SessionManagementScreen {
+@@ -31,8 +31,58 @@ SessionManagementScreen {
  
      property real fontSize: Kirigami.Theme.defaultFont.pointSize
  
@@ -606,7 +606,8 @@ index e222c88..b388a77 100644
      signal loginRequest(string username, string password)
  
 +    // The face after a failed finger, unless typing has begun or this page isn't showing.
-+    Connections {
++    // A property: this page only takes visible items as children.
++    readonly property Connections faceFallback: Connections {
 +        target: PlasmaLogin.GreeterState
 +
 +        function onFaceFallbackRequested() {
@@ -621,7 +622,7 @@ index e222c88..b388a77 100644
      onUserSelected: {
          // Don't startLogin() here, because the signal is connected to the
          // Escape key as well, for which it wouldn't make sense to trigger
-@@ -177,6 +226,20 @@ SessionManagementScreen {
+@@ -177,6 +227,20 @@ SessionManagementScreen {
              }
  
              passwordBox.showPassword = PlasmaLogin.GreeterState.showPassword;
