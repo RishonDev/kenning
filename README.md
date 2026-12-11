@@ -140,7 +140,7 @@ Whichever you start with, the other one comes next: if your face isn't recognize
 `sudo` has no buttons, so it goes in order: your face if that is on for `sudo`, then your finger, then your password. With **Start with** set to Fingerprint, your finger comes first and your face second. `sudo` is set up for everyone on the computer, so this follows whoever last pressed **Apply**, and changing it asks for the administrator password. Press **Ctrl+C** while it waits for your finger to type your password at once. It only asks for a finger at a terminal, never when a script hands `sudo` the password.
 
 <details>
-<summary><b>Face unlock on the login screen (Arch Linux only, for now)</b></summary>
+<summary><b>Face unlock on the login screen (Arch Linux and Fedora)</b></summary>
 <br>
 
 This needs Plasma Login Manager as your login screen. To check, run this in Konsole:
@@ -149,7 +149,9 @@ This needs Plasma Login Manager as your login screen. To check, run this in Kons
 systemctl status display-manager
 ```
 
-If the first line says **Plasma Login Manager**, also install Kenning's version of it:
+If the first line says **Plasma Login Manager**, also install Kenning's version of it.
+
+**Arch Linux:**
 
 ```sh
 cd ~/Downloads
@@ -157,15 +159,27 @@ wget https://github.com/RishonDev/kenning/releases/download/v1.1.0/plasma-login-
 sudo pacman -U plasma-login-manager-kenning-1.1.0-1-x86_64.pkg.tar.zst
 ```
 
+**Fedora:** download the `plasma-login-manager` package for your Fedora version from the [releases page](https://github.com/RishonDev/kenning/releases) (from Kenning 1.2), then:
+
+```sh
+sudo dnf install ~/Downloads/plasma-login-manager-*.rpm
+```
+
+Then open **System Settings › Face & Fingerprint** and tick **Login screen**.
+
 If it says something else, such as **SDDM**, skip this. Face unlock still works everywhere else.
 
 > [!WARNING]
-> This package replaces Arch's own `plasma-login-manager`, so system updates no longer update your login screen. After each Plasma update, install the newest `plasma-login-manager-kenning` from the [releases page](https://github.com/RishonDev/kenning/releases), or go back to Arch's version.
+> This package replaces your distribution's own `plasma-login-manager`.
 >
-> If the login screen ever stops appearing, press **Ctrl+Alt+F3**, sign in with your user name and password, and run:
+> **On Fedora**, system updates replace it again. Your login screen keeps working, but may stop using your face until you install Kenning's package for the new version.
+>
+> **On Arch Linux**, system updates no longer update your login screen. After each Plasma update, install the newest `plasma-login-manager-kenning` from the [releases page](https://github.com/RishonDev/kenning/releases), or go back to Arch's version.
+>
+> If the login screen ever stops appearing, press **Ctrl+Alt+F3**, sign in with your user name and password, run the line for your system, and restart with `sudo reboot`:
 > ```sh
-> sudo pacman -S plasma-login-manager
-> sudo reboot
+> sudo pacman -S plasma-login-manager           # Arch Linux
+> sudo dnf distro-sync plasma-login-manager     # Fedora
 > ```
 
 </details>
@@ -278,12 +292,12 @@ Found a security problem? Please report it privately, as [SECURITY.md](SECURITY.
 | 6.3 to 6.7 | Face unlock before the password check, with the scan animation, unlocking without pressing Unlock | Plasma's own |
 | Older, or unknown | The stock lock screen; look at the camera, then press Unlock | Plasma's own |
 
-Face unlock on the login screen needs `plasma-login-manager-kenning`, packaged for Arch Linux so far.
+Face unlock on the login screen needs Kenning's version of Plasma Login Manager, packaged for Arch Linux and Fedora so far.
 
 ### Known issues
 
 - Face unlock on the login screen needs Plasma Login Manager, so it isn't there yet on Debian and Ubuntu, which use SDDM. Their lock screen, `sudo` and administrator prompts work.
-- The Debian, Ubuntu and Fedora packages are built and install-tested in containers, but haven't been tried on real hardware yet.
+- The Debian and Ubuntu packages are built and install-tested in containers, but haven't been tried on real hardware yet. Face unlock on Fedora's login screen has only been tried in a virtual machine.
 - Setup and recognition are tested on a few laptops so far. If your camera isn't found, or recognition is slow or unreliable, please [open an issue](https://github.com/RishonDev/kenning/issues/new/choose).
 
 ## Building
@@ -301,7 +315,7 @@ All three share one CMake install, and `tests/containers/` builds and tests them
 On Arch, `makepkg` checks KDE's signature on the Plasma Login Manager tarball. Without the signers' keys in your keyring, it stops with:
 
 ```
-plasma-login-manager-6.8.2.tar.xz ... FAILED (unknown public key 11968C44928CAEFC)
+plasma-login-manager-6.8.4.tar.xz ... FAILED (unknown public key 11968C44928CAEFC)
 ==> ERROR: One or more PGP signatures could not be verified!
 ```
 

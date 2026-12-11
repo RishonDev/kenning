@@ -87,9 +87,10 @@ webcam:
       (login-manager.yml, weekly too) unpacks each distribution's own source with
       its patches and checks that one fits: on 2026-11-30, 6.8 fits Fedora 44's
       and Arch's 6.8.3; Debian 13 and Ubuntu 26.04/26.10 don't ship it yet.
-      Left: build plasma-login-manager-kenning for Fedora (and Debian/Ubuntu once
-      they ship Plasma Login Manager), ideally by rebuilding the distribution's
-      own package with the patch
+      Fedora's own package is rebuilt with the patch
+      (packaging/rpm/login-manager.sh) and tested in CI.
+      Left: rebuild it automatically when Fedora updates theirs (COPR), and
+      Debian/Ubuntu once they ship Plasma Login Manager
 - [x] Plug and play: install/upgrade drops pam_howdy lines once Howdy is gone,
       removal drops pam_kenning lines, and the first login after startup
       (uptime under 10 minutes) offers Set Up once if there is an IR camera
