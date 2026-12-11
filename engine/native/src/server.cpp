@@ -12,6 +12,7 @@
 #include "signedin.h"
 #include "turnqueue.h"
 
+#include <cerrno>
 #include <chrono>
 #include <cstdio>
 #include <ctime>
@@ -139,19 +140,21 @@ bool peerInSession(int pidfd)
 
 // The asking program runs at this computer: in a local session, or, outside any session (the
 // polkit dialog runs under the user's service manager), for a user signed in here. Without a
-// pidfd it doesn't: the user's sessions say nothing about where an unknown process runs.
+// pidfd, or once the asker has exited, it doesn't: the user's sessions say nothing about where
+// an unknown process runs.
 bool peerAtComputer(int pidfd, uid_t uid)
 {
     if (pidfd < 0) {
         return false;
     }
     char *session = nullptr;
-    if (sd_pidfd_get_session(pidfd, &session) >= 0 && session) {
+    const int found = sd_pidfd_get_session(pidfd, &session);
+    if (found >= 0 && session) {
         const bool local = sd_session_is_remote(session) == 0;
         std::free(session);
         return local;
     }
-    return hasLocalSession(uid);
+    return found == -ENODATA && hasLocalSession(uid);
 }
 
 bool clientHungUp(int client)
