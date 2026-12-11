@@ -44,6 +44,9 @@ struct ScanResult {
 // Looks for the user's face until video/timeout, or until cancelled() returns true.
 ScanResult compare(const Config &config, const std::string &user, const std::function<bool()> &cancelled = {});
 
+// What sudo kenning test shows: the verdict, then the score and timings, one line each.
+std::vector<std::string> scanReport(const ScanResult &result, const Config &config);
+
 using ProgressCallback = std::function<void(const std::string &)>;
 
 // Enrols one face: straight, then turned left, right, up and down, until cancelled() returns true.
