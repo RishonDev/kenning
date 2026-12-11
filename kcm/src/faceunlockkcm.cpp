@@ -75,6 +75,22 @@ bool pamHasLine(const QString &path, bool (*kind)(const QString &))
     return std::any_of(lines.cbegin(), lines.cend(), kind);
 }
 
+// Whether sudo's fingerprint line comes before its face line; unset unless it has both.
+std::optional<bool> sudoFingerprintFirst()
+{
+    QFile file(QStringLiteral("/etc/pam.d/sudo"));
+    if (!file.open(QIODevice::ReadOnly)) {
+        return std::nullopt;
+    }
+    const QStringList lines = QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'));
+    const auto finger = std::find_if(lines.cbegin(), lines.cend(), FaceUnlock::isFingerprintPamLine);
+    const auto face = std::find_if(lines.cbegin(), lines.cend(), FaceUnlock::isPamLine);
+    if (finger == lines.cend() || face == lines.cend()) {
+        return std::nullopt;
+    }
+    return finger < face;
+}
+
 KConfigGroup lockScreenGroup(const KSharedConfig::Ptr &config)
 {
     return config->group(QStringLiteral("Greeter")).group(QStringLiteral("LnF")).group(QStringLiteral("General"));
@@ -235,6 +251,7 @@ void FaceUnlockKcm::load()
         settings.insert(Key::pamPrefix + service.id, pamHasLine(service.path, FaceUnlock::isPamLine));
     }
     settings.insert(Key::sudoFingerprint, pamHasLine(QStringLiteral("/etc/pam.d/sudo"), FaceUnlock::isFingerprintPamLine));
+    m_sudoFingerprintFirst = sudoFingerprintFirst();
     const FaceUnlock::LockScreenState lockScreen = FaceUnlock::lockScreenState();
     m_lockScreenFaceService = lockScreen.faceService;
     if (lockScreen.known) {
@@ -316,6 +333,16 @@ void FaceUnlockKcm::save()
     // own settings, so it gets a copy; it applies only while there is a fingerprint to choose.
     const QString start = m_settings.value(Key::startMethod).toString();
     KSharedConfig::openConfig(FaceUnlock::userConfigName)->group(QStringLiteral("Methods")).writeEntry("Start", start);
+    // sudo has no buttons: its finger goes in front of the face when Start with is Fingerprint
+    // (the system's sudo, so as whoever applied last has it). pam-tidy puts it in place again
+    // whenever the finger or the face changes there, as the face goes in front of everything.
+    if (m_settings.value(Key::sudoFingerprint).toBool()) {
+        const bool first = start == QLatin1String("fingerprint");
+        const QString key = QStringLiteral("sudo-fingerprint");
+        if ((m_sudoFingerprintFirst && *m_sudoFingerprintFirst != first) || pam.contains(key) || pam.contains(QStringLiteral("sudo"))) {
+            pam.insert(key, first ? QStringLiteral("first") : QStringLiteral("on"));
+        }
+    }
     KSharedConfig::openConfig(FaceUnlock::userConfigName)->sync();
     const bool useLast = start == QLatin1String("last");
     const QString preferred = start == QLatin1String("fingerprint") ? start : QStringLiteral("face");

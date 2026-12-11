@@ -26,6 +26,14 @@ public:
     // Stops a grant request; its grantFinished() never comes.
     void cancel();
 
+    // Why the service would refuse the face here whatever the camera sees, checked now.
+    enum class FaceRefusal {
+        None,
+        OutsideSession, // no sign-in session and allow_outside_session off (Plasma 6: always)
+        LidClosed, // abort_if_lid_closed and the lid is closed
+    };
+    static FaceRefusal faceRefusal();
+
 Q_SIGNALS:
     void methodsFound(const QString &user, const QStringList &methods, const QStringList &ready);
     void message(const QString &text, bool error);

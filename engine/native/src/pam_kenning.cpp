@@ -18,6 +18,7 @@
 //                  from the service for a finger or face, and passes at once without one
 
 #include "config.h"
+#include "lid.h"
 #include "service.h"
 
 #include <security/pam_ext.h>
@@ -29,8 +30,6 @@
 #include <chrono>
 #include <csignal>
 #include <cstring>
-#include <filesystem>
-#include <fstream>
 #include <optional>
 #include <syslog.h>
 #include <thread>
@@ -85,19 +84,6 @@ Options parseOptions(pam_handle_t *pamh, int argc, const char **argv)
 void say(pam_handle_t *pamh, const std::string &message)
 {
     pam_info(pamh, "%s", message.c_str());
-}
-
-bool lidClosed()
-{
-    std::error_code error;
-    for (const auto &entry : std::filesystem::directory_iterator("/proc/acpi/button/lid", error)) {
-        std::ifstream state(entry.path() / "state");
-        std::string line;
-        if (std::getline(state, line) && line.find("closed") != std::string::npos) {
-            return true;
-        }
-    }
-    return false;
 }
 
 bool preparingForSleep(sd_bus *bus)
@@ -279,7 +265,7 @@ int authenticateFace(pam_handle_t *pamh, const Config &config)
         return PAM_AUTHINFO_UNAVAIL;
     }
     waitUntilAwake();
-    if (config.boolean("core/abort_if_lid_closed", true) && lidClosed()) {
+    if (config.boolean("core/abort_if_lid_closed", true) && FaceUnlock::lidClosed()) {
         return PAM_AUTHINFO_UNAVAIL;
     }
 
