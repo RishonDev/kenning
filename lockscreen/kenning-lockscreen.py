@@ -16,7 +16,7 @@ from pathlib import Path
 # VERSION changes whenever the edits do, so an older patch is redone from the saved original.
 MARKER = "kenning lock screen patch"
 LEGACY_MARKERS = ("lazysetup face unlock", "plasma-faceunlock lock screen patch")
-VERSION = "face unlock patch 18"
+VERSION = "face unlock patch 19"
 
 RESTORE = len(sys.argv) > 1 and sys.argv[1] == "--restore"
 if RESTORE:
@@ -417,6 +417,15 @@ UI_WAKE = ("""            } else if (uiVisible) {
                 authenticator.startAuthenticating();
             }""")
 
+# Plasma 6.8.4 stops authenticating while the screen is dark, so it only starts on waking.
+UI_WAKE_6_8_4 = ("""            if (uiVisible) {
+                authenticator.startAuthenticating();
+            } else {""", """            if (uiVisible) {
+                if (!(lockScreenUi.faceNeedsRetry && lockScreenUi.rescanFace())) {
+                    authenticator.startAuthenticating();
+                }
+            } else {""")
+
 # Typing a password drops the pending face retry, so the keypress that wakes the screen doesn't scan.
 UI_KEYS = ("""        Keys.onPressed: event => {
             uiVisible = true;""", """        Keys.onPressed: event => {
@@ -611,14 +620,20 @@ UI_FAILED_6_3 = (UI_FAILED[0].replace(_I18N_6_8, _I18N_6_3), UI_FAILED[1].replac
 _UI_BEFORE_6_8 = [UI_SUCCEEDED, UI_FUNCTION_BEFORE_6_8, UI_INFO, UI_WAKE, UI_KEYS, UI_PASSWORD_BEFORE_6_8,
                   UI_PROMPT_BEFORE_6_8, UI_FALLBACK]
 
+_UI_6_8 = [UI_SUCCEEDED, UI_FUNCTION, UI_FAILED, UI_INFO, UI_INDICATOR, UI_INDICATOR_END, UI_WAKE, UI_KEYS, UI_PASSWORD,
+           UI_PROMPT, UI_FALLBACK, UI_METHOD, UI_METHOD_NAMES, UI_DEFUNCT, UI_FACE_SUCCEEDED, UI_FINGERPRINT_START]
+
 # Edit sets by Plasma version, newest first; the first whose edits all fit is used.
 EDIT_SETS = [
+    ("6.8.4", {
+        "config.xml": [CONFIG_XML],
+        "config.qml": [CONFIG_QML],
+        "LockScreenUi.qml": [UI_WAKE_6_8_4 if edit is UI_WAKE else edit for edit in _UI_6_8],
+    }),
     ("6.8", {
         "config.xml": [CONFIG_XML],
         "config.qml": [CONFIG_QML],
-        "LockScreenUi.qml": [UI_SUCCEEDED, UI_FUNCTION, UI_FAILED, UI_INFO, UI_INDICATOR, UI_INDICATOR_END, UI_WAKE, UI_KEYS,
-                             UI_PASSWORD, UI_PROMPT, UI_FALLBACK, UI_METHOD, UI_METHOD_NAMES, UI_DEFUNCT, UI_FACE_SUCCEEDED,
-                             UI_FINGERPRINT_START],
+        "LockScreenUi.qml": _UI_6_8,
     }),
     ("6.6", {
         "config.xml": [CONFIG_XML],
