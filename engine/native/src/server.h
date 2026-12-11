@@ -19,7 +19,9 @@ namespace FaceUnlock
 // Who asked, as the kernel saw them when they connected.
 struct Peer {
     uid_t uid = 0;
-    pid_t pid = 0;
+    // The asker's process, to find its login session. A pidfd, not a process ID: a process ID
+    // can belong to another process by the time it is looked up. -1 when the kernel gave none.
+    int pidfd = -1;
 };
 
 class Service

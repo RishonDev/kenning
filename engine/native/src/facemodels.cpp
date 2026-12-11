@@ -12,7 +12,9 @@
 #include <QJsonObject>
 #include <QSaveFile>
 
+#include <cmath>
 #include <iostream>
+#include <optional>
 #include <pwd.h>
 #include <unistd.h>
 
@@ -25,11 +27,23 @@ const QString labelKey = QStringLiteral("label");
 const QString timeKey = QStringLiteral("time");
 const QString encodingsKey = QStringLiteral("data");
 
-cv::Mat featureFromJson(const QJsonArray &numbers)
+// SFace's features are 128 numbers.
+constexpr int featureLength = 128;
+
+// Nothing for anything else: comparing a feature of another length throws on every scan.
+std::optional<cv::Mat> featureFromJson(const QJsonValue &value)
 {
-    cv::Mat feature(1, int(numbers.size()), CV_32F);
-    for (int i = 0; i < numbers.size(); ++i) {
-        feature.at<float>(i) = float(numbers.at(i).toDouble());
+    const QJsonArray numbers = value.toArray();
+    if (numbers.size() != featureLength) {
+        return std::nullopt;
+    }
+    cv::Mat feature(1, featureLength, CV_32F);
+    for (int i = 0; i < featureLength; ++i) {
+        const QJsonValue number = numbers.at(i);
+        if (!number.isDouble() || !std::isfinite(float(number.toDouble()))) {
+            return std::nullopt;
+        }
+        feature.at<float>(i) = float(number.toDouble());
     }
     return feature;
 }
@@ -51,6 +65,7 @@ std::vector<FaceModel> readModels(const std::string &path)
     if (!file.open(QIODevice::ReadOnly)) {
         return models;
     }
+    int skipped = 0;
     for (const auto &value : QJsonDocument::fromJson(file.readAll()).array()) {
         const QJsonObject object = value.toObject();
         FaceModel model{
@@ -60,9 +75,16 @@ std::vector<FaceModel> readModels(const std::string &path)
             .encodings = {},
         };
         for (const auto &encoding : object.value(encodingsKey).toArray()) {
-            model.encodings.push_back(featureFromJson(encoding.toArray()));
+            if (std::optional<cv::Mat> feature = featureFromJson(encoding)) {
+                model.encodings.push_back(*feature);
+            } else {
+                ++skipped;
+            }
         }
         models.push_back(model);
+    }
+    if (skipped > 0) {
+        std::cerr << "Skipped " << skipped << " saved encodings in " << path << " that aren't face features; Set Up again to replace them\n";
     }
     return models;
 }

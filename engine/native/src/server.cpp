@@ -126,22 +126,27 @@ bool hasLocalSession(uid_t uid)
     return local;
 }
 
-// The asking program runs at this computer: in a local session, or, outside any session (the
-// polkit dialog runs under the user's service manager), for a user signed in here.
 // Whether a process belongs to a login session. Plasma 6 starts apps outside one, and so can
-// any program of the user, also one started over SSH (systemd-run --user).
-bool peerInSession(pid_t pid)
+// any program of the user, also one started over SSH (systemd-run --user). Without a pidfd
+// nothing is known about the process, so it counts as outside.
+bool peerInSession(int pidfd)
 {
     char *session = nullptr;
-    const bool found = sd_pid_get_session(pid, &session) >= 0 && session;
+    const bool found = pidfd >= 0 && sd_pidfd_get_session(pidfd, &session) >= 0 && session;
     std::free(session);
     return found;
 }
 
-bool peerAtComputer(pid_t pid, uid_t uid)
+// The asking program runs at this computer: in a local session, or, outside any session (the
+// polkit dialog runs under the user's service manager), for a user signed in here. Without a
+// pidfd it doesn't: the user's sessions say nothing about where an unknown process runs.
+bool peerAtComputer(int pidfd, uid_t uid)
 {
+    if (pidfd < 0) {
+        return false;
+    }
     char *session = nullptr;
-    if (sd_pid_get_session(pid, &session) >= 0 && session) {
+    if (sd_pidfd_get_session(pidfd, &session) >= 0 && session) {
         const bool local = sd_session_is_remote(session) == 0;
         std::free(session);
         return local;
@@ -211,7 +216,7 @@ public:
             if (peer.uid != uid) {
                 return reply(client, Aborted);
             }
-            return grant(client, request->user, uid, peer.pid, request->argument, needsPassword);
+            return grant(client, request->user, uid, peer.pidfd, request->argument, needsPassword);
         }
 
         // Only root, or the user asking about their own face.
@@ -370,20 +375,20 @@ private:
     }
 
     // A finger or face for an administrator prompt, answered "0 <token>" on a match.
-    void grant(int client, const std::string &user, uid_t uid, pid_t pid, const std::string &method, bool needsPassword)
+    void grant(int client, const std::string &user, uid_t uid, int pidfd, const std::string &method, bool needsPassword)
     {
         const Config config;
         if ((method != "face" && method != "fingerprint") || !config.boolean("polkit/" + method, false)) {
             return reply(client, Aborted);
         }
         // As for sudo: the camera and the reader answer for whoever is at this computer.
-        if (config.boolean("core/abort_if_ssh", true) && !peerAtComputer(pid, uid)) {
+        if (config.boolean("core/abort_if_ssh", true) && !peerAtComputer(pidfd, uid)) {
             return reply(client, Aborted);
         }
         // The camera approves whoever sits at it, so a program outside a session (which may have
         // been started over SSH) gets no token for a face unless allowed, as for sudo
         // (pam_kenning.cpp, remoteSession). A finger has to be put on the reader on purpose.
-        if (method == "face" && config.boolean("core/abort_if_ssh", true) && !config.boolean("core/allow_outside_session", false) && !peerInSession(pid)) {
+        if (method == "face" && config.boolean("core/abort_if_ssh", true) && !config.boolean("core/allow_outside_session", false) && !peerInSession(pidfd)) {
             return reply(client, Aborted);
         }
         int code = Aborted;

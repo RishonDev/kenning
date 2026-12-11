@@ -169,13 +169,21 @@ limited).
   system bus, for fprintd, is);
 - no capabilities, and a read-only system except the face models;
 - no home directories;
-- only video devices.
+- only video devices;
+- the system calls of an ordinary service, without changing owners or identities or tuning
+  the scheduler (`~@privileged @resources`), except pinning threads to CPUs, which
+  OpenCV's thread pool does;
+- no memory that is both writable and executable, so no code can be written and run;
+- only the process entries of `/proc` (`ProcSubset=pid`). Other processes' entries stay
+  visible (no `ProtectProc=invisible`): the service reads the asker's to find its session.
 
 A bug in OpenCV's image handling would be contained there.
 
 **The face models** are in `/etc/kenning/models/<user>.dat`. The directory is `0700`
 and both it and the files belong to `kenning`. Each holds the SFace feature vectors
-(128 numbers per face) with a label and a time. No pictures are kept.
+(128 numbers per face) with a label and a time. No pictures are kept. A vector that
+isn't 128 finite numbers is skipped when the file is read, with a line in the journal:
+comparing one would fail every scan.
 
 **The settings helper** runs as root, but never runs OpenCV: Set Up asks the service to
 capture the face in its sandbox, and the service saves the model it owns. Each action is a
@@ -211,6 +219,12 @@ Any program of the user can run outside a session, including one started over SS
 that raise the user to root keeps the lock screen working (on Plasma 6 it runs under the
 service manager too) while a remote shell can't borrow the face of whoever sits at the
 camera for `sudo`.
+
+The service applies the same rule to Kenning's polkit dialog when it asks for a token. It
+finds the dialog's session through a pidfd the kernel gives it with the connection
+(`SO_PEERPIDFD`), not through the process ID, which could belong to another process by the
+time it is looked up. Without a pidfd (Linux before 6.5) the dialog doesn't count as at
+the computer: face and fingerprint are refused there, and the password still works.
 
 ### After a restart
 
