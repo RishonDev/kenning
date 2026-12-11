@@ -1,0 +1,24 @@
+; SPDX-FileCopyrightText: 2026 Rishon Jonathan R
+; SPDX-License-Identifier: GPL-2.0-or-later
+;
+; Lets the programs that sign people in reach Kenning's service where SELinux confines them:
+; the login screen (xdm_t) and polkit's helper when systemd starts it (policykit_auth_t).
+; The service itself still decides who may ask what. Each rule is optional, so a policy
+; without one of these types only loses that rule.
+
+(type kenning_var_run_t)
+(roletype object_r kenning_var_run_t)
+(typeattributeset file_type (kenning_var_run_t))
+(filecon "/run/kenning\.sock" socket (system_u object_r kenning_var_run_t ((s0) (s0))))
+
+(optional kenning_pidfile
+    (typeattributeset pidfile (kenning_var_run_t)))
+
+(optional kenning_login_screen
+    (allow xdm_t kenning_var_run_t (sock_file (getattr write)))
+    (allow xdm_t unconfined_service_t (unix_stream_socket (connectto))))
+
+(optional kenning_polkit_helper
+    (allow policykit_auth_t kenning_var_run_t (sock_file (getattr write)))
+    (allow policykit_auth_t unconfined_service_t (unix_stream_socket (connectto)))
+    (allow policykit_auth_t init_t (unix_stream_socket (connectto))))

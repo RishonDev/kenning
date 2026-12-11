@@ -223,7 +223,7 @@ KCM.SimpleKCM {
             Kirigami.ContextualHelpButton {
                 toolTipText: kcm.loginScreenSupported
                     ? i18n("The login screen looks for your face, with Try Face Again as a button. Your password always works.")
-                    : i18n("Needs the Kenning version of Plasma Login Manager (plasma-login-manager-kenning). Other login managers would look for your face before checking a password you typed.")
+                    : i18n("Needs the Kenning version of Plasma Login Manager. Other login managers would look for your face before checking a password you typed.")
             }
         }
         RowLayout {
@@ -298,7 +298,7 @@ KCM.SimpleKCM {
             }
             Kirigami.ContextualHelpButton {
                 toolTipText: !kcm.loginScreenSupported
-                    ? i18n("Needs the Kenning version of Plasma Login Manager (plasma-login-manager-kenning).")
+                    ? i18n("Needs the Kenning version of Plasma Login Manager.")
                     : !settings["pam/login"]
                     ? i18n("Uses the login screen's face unlock step, so switch on your face for the login screen first.")
                     : i18n("The login screen shows Use Fingerprint as a button. Your password always works.")
