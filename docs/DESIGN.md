@@ -264,8 +264,8 @@ camera for `sudo`.
 The service applies the same rule to Kenning's polkit dialog when it asks for a token. It
 finds the dialog's session through a pidfd the kernel gives it with the connection
 (`SO_PEERPIDFD`), not through the process ID, which could belong to another process by the
-time it is looked up. Without a pidfd (Linux before 6.5) the dialog doesn't count as at
-the computer: face and fingerprint are refused there, and the password still works.
+time it is looked up. Without a pidfd (Linux before 6.5), or once the asker has exited, the
+dialog doesn't count as at the computer: face and fingerprint are refused there, and the password still works.
 
 ### After a restart
 

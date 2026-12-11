@@ -59,6 +59,7 @@ build() {
         rpmbuild -bb /src/packaging/rpm/kenning.spec > /tmp/build.log 2>&1 ||
             { result "build package" FAIL; grep -m8 -E "error|Error|Failed" /tmp/build.log; return 1; }
         cp ~/rpmbuild/RPMS/*/*.rpm /out/
+        bash /src/tests/containers/login-manager-rpm.sh build || return 1
     fi
     result "build package" PASS "$(cd /out && ls | tr '\n' ' ')"
 }
@@ -169,6 +170,8 @@ C
     else
         result "lock screen add-on" SKIP "couldn't install $lockscreen_package"
     fi
+
+    if [[ $format == rpm ]]; then bash /src/tests/containers/login-manager-rpm.sh test; fi
 
     echo "auth sufficient pam_kenning.so" >> /etc/pam.d/sudo 2> /dev/null || true
     remove > /tmp/remove.log 2>&1 && result remove PASS || result remove FAIL "$(tail -2 /tmp/remove.log)"

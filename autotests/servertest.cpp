@@ -16,6 +16,8 @@
 #include <fstream>
 #include <pwd.h>
 #include <sys/socket.h>
+#include <sys/syscall.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 using namespace FaceUnlock;
@@ -174,6 +176,26 @@ private Q_SLOTS:
         const Peer asker{.uid = me->pw_uid, .pidfd = -1};
 
         QCOMPARE(ask(service, asker, std::string("grant ") + me->pw_name + " face"), std::vector<std::string>{"12"});
+    }
+
+    // Nor when the asker has exited, whoever still holds its connection.
+    void grantFailsClosedOnceTheAskerExited()
+    {
+        writeConfig("password_after_boot = false\nallow_outside_session = true", "[polkit]\nface = true\n");
+        Service service;
+        const passwd *me = getpwuid(geteuid());
+        QVERIFY(me);
+        const pid_t child = fork();
+        QVERIFY(child >= 0);
+        if (child == 0) {
+            _exit(0);
+        }
+        const int pidfd = int(syscall(SYS_pidfd_open, child, 0));
+        waitpid(child, nullptr, 0);
+        QVERIFY(pidfd >= 0);
+
+        QCOMPARE(ask(service, Peer{.uid = me->pw_uid, .pidfd = pidfd}, std::string("grant ") + me->pw_name + " face"), std::vector<std::string>{"12"});
+        close(pidfd);
     }
 };
 

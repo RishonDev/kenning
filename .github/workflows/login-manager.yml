@@ -11,6 +11,8 @@ on:
       - "login-manager/**"
       - "kcm/src/ui/FaceScanIndicator.qml"
       - "tests/containers/login-manager-patch.sh"
+      - "tests/containers/login-manager-rpm.sh"
+      - "packaging/rpm/login-manager.sh"
       - ".github/workflows/login-manager.yml"
   schedule:
     - cron: "17 5 * * 1"
@@ -36,5 +38,23 @@ jobs:
           docker run --rm -v "$PWD:/src:ro" "${{ matrix.image }}" bash /src/tests/containers/login-manager-patch.sh | tee test.log
           if grep -q '^RESULT .*: FAIL' test.log; then
               echo "::error::The login manager patch doesn't fit"
+              exit 1
+          fi
+
+  load:
+    name: Login screen loads (Fedora)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build Fedora's login manager with the patch, and run it
+        run: |
+          set -o pipefail
+          mkdir -m 777 out
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/out:/out" fedora:44 bash -c '
+              bash /src/tests/containers/login-manager-rpm.sh build &&
+              bash /src/tests/containers/login-manager-rpm.sh test' | tee test.log
+          if grep -q '^RESULT .*: FAIL' test.log; then
+              echo "::error::The patched login screen doesn't load"
               exit 1
           fi

@@ -39,6 +39,8 @@ Requires:       libnotify
 Requires:       python3
 Requires:       qt6-qtdeclarative
 Requires:       systemd
+Requires(post): policycoreutils
+Requires(postun): policycoreutils
 Recommends:     plasma-desktop
 # Fingerprints on the lock screen and in administrator prompts
 Recommends:     fprintd
@@ -65,6 +67,8 @@ cp %{SOURCE1} %{SOURCE2} .
 
 %install
 %cmake_install
+# SELinux: the login screen may reach the service
+install -Dpm644 packaging/selinux/kenning.cil %{buildroot}%{_datadir}/selinux/packages/targeted/kenning.cil
 
 %post
 # The service user owns the face models, which nobody else can read.
@@ -77,6 +81,14 @@ find %{_sysconfdir}/kenning/models -type f -exec chmod 600 {} +
 rm -rf /var/lib/kenning/snapshots
 rmdir /var/lib/kenning 2>/dev/null || :
 /usr/lib/kenning/pam-tidy tidy || :
+# SELinux, before the socket starts: it is created with the label the rules name.
+if [ -e /etc/selinux/targeted/policy ] && command -v semodule >/dev/null; then
+    semodule -n -s targeted -X 200 -i %{_datadir}/selinux/packages/targeted/kenning.cil || :
+    if selinuxenabled 2>/dev/null; then
+        load_policy || :
+        if [ -S /run/kenning.sock ]; then restorecon /run/kenning.sock || :; fi
+    fi
+fi
 if [ -d /run/systemd/system ]; then
     systemctl daemon-reload || :
     systemctl start kenning.socket || :
@@ -91,6 +103,12 @@ if [ $1 -eq 0 ]; then
     if [ -d /run/systemd/system ]; then
         systemctl stop kenning.socket kenning.service || :
     fi
+fi
+
+%postun
+if [ $1 -eq 0 ] && [ -e /etc/selinux/targeted/policy ] && command -v semodule >/dev/null; then
+    semodule -n -s targeted -X 200 -r kenning >/dev/null 2>&1 || :
+    if selinuxenabled 2>/dev/null; then load_policy || :; fi
 fi
 
 # Re-apply the lock screen add-on whenever Plasma's lock screen files change,
@@ -115,6 +133,7 @@ python3 -I /usr/lib/kenning/kenning-lockscreen.py || :
 %config(noreplace) %{_sysconfdir}/kenning/config.ini
 %config(noreplace) %{_sysconfdir}/xdg/autostart/org.kde.kenning.setupprompt.desktop
 %{_datadir}/kenning/
+%{_datadir}/selinux/packages/targeted/kenning.cil
 /usr/lib/kenning/
 %{_qt6_plugindir}/plasma/kcms/systemsettings/kcm_kenning.so
 %{_libexecdir}/kf6/kauth/kcmkenning_authhelper

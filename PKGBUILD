@@ -6,7 +6,7 @@
 pkgbase=kenning
 pkgname=(kenning plasma-login-manager-kenning)
 pkgver=1.1.0
-_plmver=6.8.2
+_plmver=6.8.4
 pkgrel=1
 arch=(x86_64 aarch64)
 url='https://github.com/RishonDev/kenning'
@@ -20,13 +20,13 @@ makedepends=(cmake extra-cmake-modules meson ninja qt6-tools
 source=(https://download.kde.org/stable/plasma/$_plmver/plasma-login-manager-$_plmver.tar.xz{,.sig}
         https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx
         https://github.com/opencv/opencv_zoo/raw/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx)
-sha256sums=('4a6e2b65b5d462fcf43b2a5be3c3e6244f479451b6dcfa00dcbf33fbc5cd093a'
+sha256sums=('992ccbe561d4128250a0ebb6305688c0a8132829a1e7a86da7fd684249da04b3'
             'SKIP'
             '8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4'
             '0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79')
 # Their public keys are in keys/pgp: `gpg --import keys/pgp/*.asc` before the first build
 validpgpkeys=('E0A3EB202F8E57528E13E72FD7574483BB57B18D'  # Jonathan Esk-Riddell <jr@jriddell.org>
-              '0AAC775BB6437A8D9AF7A3ACFE0784117FBCE11D'  # Bhushan Shah <bshah@kde.org>
+              '58743C0A93487794BC44ECE873C3D7758E7A544A'  # Bhushan Shah <bshah@kde.org>
               'D07BD8662C56CB291B316EB2F5675605C74E02CF'  # David Edmundson <davidedmundson@kde.org>
               '1FA881591C26B276D7A5518EEAAF29B42A678C20') # Marco Martin <notmart@gmail.com>
 

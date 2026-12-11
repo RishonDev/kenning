@@ -56,7 +56,7 @@ jobs:
       - name: Shell scripts (shellcheck)
         run: |
           shellcheck --severity=warning packaging/pam-tidy packaging/aur/update.sh packaging/ppa/*.sh \
-              login-manager/apply.sh tests/containers/*.sh
+              login-manager/apply.sh packaging/rpm/login-manager.sh tests/containers/*.sh
 
       - name: Python (compile)
         run: python3 -m py_compile lockscreen/kenning-lockscreen.py packaging/setup-prompt
