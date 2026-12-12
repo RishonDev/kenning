@@ -35,9 +35,10 @@ test_package() {
     if out=$(dnf check 2>&1); then result "dnf check" PASS; else result "dnf check" FAIL "$(tail -2 <<< "$out" | tr '\n' ' ')"; fi
 
     # Compiling doesn't show that a page of the login screen can't be created, which leaves
-    # nothing to sign in with. It runs until stopped, unless it crashes.
+    # nothing to sign in with. It runs until stopped, unless it crashes. A user shown on it
+    # gets the mock face sign-in, which would quit on success, so that fails here.
     local log code problems
-    log=$(QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 XDG_RUNTIME_DIR=$(mktemp -d) \
+    log=$(PLASMALOGIN_MOCK_FACE=fail QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 XDG_RUNTIME_DIR=$(mktemp -d) \
         timeout 15 /usr/libexec/plasma-login-greeter --test 2>&1)
     code=$?
     problems=$(grep -E "\.qml:[0-9]+.*(not installed|unavailable|[Cc]annot assign|not a type|ReferenceError|TypeError|non-existent)" <<< "$log")

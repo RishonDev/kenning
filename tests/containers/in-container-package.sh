@@ -171,7 +171,11 @@ C
         result "lock screen add-on" SKIP "couldn't install $lockscreen_package"
     fi
 
-    if [[ $format == rpm ]]; then bash /src/tests/containers/login-manager-rpm.sh test; fi
+    # The login screen needs plasma-desktop with its dependencies, not the quick copy above.
+    if [[ $format == rpm ]]; then
+        rpm -e --nodeps plasma-desktop > /dev/null 2>&1
+        bash /src/tests/containers/login-manager-rpm.sh test
+    fi
 
     echo "auth sufficient pam_kenning.so" >> /etc/pam.d/sudo 2> /dev/null || true
     remove > /tmp/remove.log 2>&1 && result remove PASS || result remove FAIL "$(tail -2 /tmp/remove.log)"
