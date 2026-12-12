@@ -39,7 +39,8 @@ int usage()
 {
     std::cerr << "usage: kenning [--plain] [-y] [-U USER] add [LABEL] | remove ID | clear | list | test [--as-root]\n"
                  "       kenning compare USER\n"
-                 "       kenning daemon\n";
+                 "       kenning daemon\n"
+                 "       kenning -v | --version\n";
     return Error;
 }
 
@@ -274,6 +275,9 @@ int main(int argc, char **argv)
             user = argv[++i];
         } else if (arg == "-h" || arg == "--help") {
             usage();
+            return 0;
+        } else if (arg == "-v" || arg == "--version") {
+            std::cout << "kenning " << KENNING_VERSION << '\n';
             return 0;
         } else {
             positional.push_back(arg);
