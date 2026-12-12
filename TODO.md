@@ -15,6 +15,18 @@
   trained anti-spoof model only if both checks fail to separate them, shipped as
   a local file and never downloaded at runtime. Webcams can't do either check, and
   stay warned about and kept off sudo. Ships as 2.0, not 1.2, on its own branch.
+  Ideas from others (2026-12-12):
+  - A setting, like Windows Hello's Enhanced Anti-Spoofing, which is off by default
+    because it fails more in the dark: liveness on IR cameras that support it.
+  - Eyes open, like Face ID's attention check: refuse a face whose eyes are shut,
+    so it can't be unlocked while asleep. Passive, from the detector's eye
+    landmarks; no blink prompt.
+  - A local anti-spoof model (MiniFASNet, as Biopass and Gaze use) stays last:
+    Biopass's developers call theirs "quite inaccurate".
+- **Password after time away (1.x).** Like Face ID after 48 hours: a
+  `core/password_after_hours` setting that asks for the password once when face
+  unlock hasn't been used for that long, as after a restart. No image data
+  involved.
 - **Fedora login screen (#9), what's left.** The rebuilt `plasma-login-manager`,
   the SELinux rule and the CI test are merged and ship in 1.2. Still to do:
   - rebuild it automatically when Fedora updates theirs (COPR; `.copr/Makefile`
