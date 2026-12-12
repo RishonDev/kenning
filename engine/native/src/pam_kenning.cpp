@@ -201,9 +201,12 @@ bool remoteSession(pam_handle_t *pamh, const Config &config, Sensor sensor)
 // application's final result. (PAM_AUTHTOK can't tell: pam_authenticate clears it on return.)
 constexpr const char *passwordWatchKey = "kenning-password-watch";
 
+using FailDelay = void (*)(int status, unsigned int delay, void *appdata);
+
 struct PasswordWatch {
     pam_conv original{}; // the application's
     pam_conv wrapper{};
+    FailDelay delay = nullptr; // the application's PAM_FAIL_DELAY function, if it set one
     bool typed = false; // in the current attempt
 };
 
@@ -221,6 +224,27 @@ int watchConversation(int count, const pam_message **messages, pam_response **re
         }
     }
     return result;
+}
+
+// libpam hands the application's PAM_FAIL_DELAY function the conversation's appdata_ptr,
+// which is the watch once the conversation is wrapped; give it the application's own (#10).
+void watchDelay(int status, unsigned int delay, void *data)
+{
+    const auto *watch = static_cast<const PasswordWatch *>(data);
+    watch->delay(status, delay, watch->original.appdata_ptr);
+}
+
+// Checked on every attempt: the application may set its function again between them.
+void wrapDelay(pam_handle_t *pamh, PasswordWatch *watch)
+{
+    const void *item = nullptr;
+    if (pam_get_item(pamh, PAM_FAIL_DELAY, &item) != PAM_SUCCESS || !item)
+        return;
+    const auto delay = reinterpret_cast<FailDelay>(const_cast<void *>(item));
+    if (delay == watchDelay)
+        return;
+    watch->delay = delay;
+    pam_set_item(pamh, PAM_FAIL_DELAY, reinterpret_cast<const void *>(watchDelay));
 }
 
 void reportPasswordFailure(pam_handle_t *pamh)
@@ -267,13 +291,16 @@ void watchPassword(pam_handle_t *pamh)
         return;
     }
     const auto *conversation = static_cast<const pam_conv *>(item);
-    if (conversation->conv == watchConversation || !conversation->conv) {
+    if (!conversation->conv) {
         return;
     }
-    // pam_set_item copies the struct and frees the old one, so keep the original by value.
-    watch->original = *conversation;
-    watch->wrapper = {watchConversation, watch};
-    pam_set_item(pamh, PAM_CONV, &watch->wrapper);
+    if (conversation->conv != watchConversation) {
+        // pam_set_item copies the struct and frees the old one, so keep the original by value.
+        watch->original = *conversation;
+        watch->wrapper = {watchConversation, watch};
+        pam_set_item(pamh, PAM_CONV, &watch->wrapper);
+    }
+    wrapDelay(pamh, watch);
 }
 
 int authenticateFace(pam_handle_t *pamh, const Config &config)
