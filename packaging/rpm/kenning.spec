@@ -153,6 +153,8 @@ python3 -I /usr/lib/kenning/kenning-lockscreen.py || :
 - The settings page warns when the threshold is above 5.0
 - Service: tighter sandbox, finds the asker's session through a pidfd, and an asker that has exited isn't treated as at the computer
 - kenning -v and --version print the version
+- Lock screen: a refused face no longer crashes kscreenlocker_worker (#10)
+- Fedora: the patched login screen is in COPR (rishondev/kenning), rebuilt when Fedora updates theirs
 
 * Thu Dec 03 2026 Rishon Jonathan R <mithicalaviator85@gmail.com> - 1.1.0-1
 - Fingerprint unlock through fprintd: a lock screen method, a sign-in button and sudo

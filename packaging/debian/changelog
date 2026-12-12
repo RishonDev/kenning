@@ -10,6 +10,9 @@ kenning (1.2.0-1) unstable; urgency=medium
   * Service: tighter sandbox, finds the asker's session through a pidfd, and
     an asker that has exited isn't treated as at the computer
   * kenning -v and --version print the version
+  * Lock screen: a refused face no longer crashes kscreenlocker_worker (#10)
+  * Fedora: the patched login screen is in COPR (rishondev/kenning), rebuilt
+    when Fedora updates theirs
 
  -- Rishon Jonathan R <mithicalaviator85@gmail.com>  Sat, 12 Dec 2026 20:56:04 +0530
 

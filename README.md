@@ -159,10 +159,11 @@ wget https://github.com/RishonDev/kenning/releases/download/v1.2.0/plasma-login-
 sudo pacman -U plasma-login-manager-kenning-1.2.0-1-x86_64.pkg.tar.zst
 ```
 
-**Fedora:** download the `plasma-login-manager` package for your Fedora version from the [releases page](https://github.com/RishonDev/kenning/releases) (from Kenning 1.2), then:
+**Fedora:** from Kenning's COPR repository, which rebuilds it when Fedora updates theirs:
 
 ```sh
-sudo dnf install ~/Downloads/plasma-login-manager-*.rpm
+sudo dnf copr enable rishondev/kenning
+sudo dnf upgrade plasma-login-manager
 ```
 
 Then open **System Settings › Face & Fingerprint** and tick **Login screen**.
@@ -172,14 +173,14 @@ If it says something else, such as **SDDM**, skip this. Face unlock still works 
 > [!WARNING]
 > This package replaces your distribution's own `plasma-login-manager`.
 >
-> **On Fedora**, system updates replace it again. Your login screen keeps working, but may stop using your face until you install Kenning's package for the new version.
+> **On Fedora**, when Fedora updates its own package, your login screen may ask for the password for up to a week, until COPR has rebuilt Kenning's version.
 >
 > **On Arch Linux**, system updates no longer update your login screen. After each Plasma update, install the newest `plasma-login-manager-kenning` from the [releases page](https://github.com/RishonDev/kenning/releases), or go back to Arch's version.
 >
 > If the login screen ever stops appearing, press **Ctrl+Alt+F3**, sign in with your user name and password, run the line for your system, and restart with `sudo reboot`:
 > ```sh
 > sudo pacman -S plasma-login-manager           # Arch Linux
-> sudo dnf distro-sync plasma-login-manager     # Fedora
+> sudo dnf copr disable rishondev/kenning && sudo dnf distro-sync plasma-login-manager   # Fedora
 > ```
 
 </details>
@@ -191,7 +192,7 @@ Your password keeps working throughout. To remove Kenning, run the line for your
 | You have | Run |
 |---|---|
 | Ubuntu, Kubuntu or Debian | `sudo apt remove kenning` |
-| Fedora | `sudo dnf remove kenning` |
+| Fedora | `sudo dnf remove kenning`, and with the login screen also `sudo dnf copr remove rishondev/kenning && sudo dnf distro-sync plasma-login-manager` |
 | Arch Linux | `sudo pacman -R kenning` |
 
 This also takes it off the lock screen and the sign-in prompts. To delete your saved face as well, do this first: open **System Settings › Face & Fingerprint**, press **Manage…** and remove each saved look.
