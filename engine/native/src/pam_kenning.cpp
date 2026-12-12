@@ -46,6 +46,28 @@ constexpr const char *fingerprintStartPrompt = "kenning-start-fingerprint";
 // and login screens look for "camera".
 constexpr const char *cameraMessage = "Failure, camera not available";
 
+// What the screen says: the command line's words, but pointing to the password where face unlock
+// stands aside.
+std::string message(int code, const std::string &user)
+{
+    switch (code) {
+    case FaceUnlock::LockedOut:
+        return "Failure, too many attempts; use your password";
+    case FaceUnlock::NeedsPassword:
+        return "Failure, use your password after a restart";
+    case FaceUnlock::NoCamera:
+        return cameraMessage;
+    default:
+        return FaceUnlock::scanMessage(code, user);
+    }
+}
+
+// Codes where face unlock stands aside for the password instead of failing.
+bool standsAside(int code)
+{
+    return code == FaceUnlock::NoModel || code == FaceUnlock::LockedOut || code == FaceUnlock::NeedsPassword;
+}
+
 enum class Mode {
     Face,
     Fingerprint,
@@ -279,12 +301,8 @@ int authenticateFace(pam_handle_t *pamh, const Config &config)
         pam_syslog(pamh, LOG_ERR, "Face unlock service not reachable at %s", FaceUnlock::socketPath);
         return PAM_AUTHINFO_UNAVAIL;
     }
-    if (hasModel == FaceUnlock::LockedOut) {
-        say(pamh, "Failure, too many attempts; use your password");
-        return PAM_AUTHINFO_UNAVAIL;
-    }
-    if (hasModel == FaceUnlock::NeedsPassword) {
-        say(pamh, "Failure, use your password after a restart");
+    if (hasModel == FaceUnlock::LockedOut || hasModel == FaceUnlock::NeedsPassword) {
+        say(pamh, message(hasModel, user));
         return PAM_AUTHINFO_UNAVAIL;
     }
     if (hasModel == FaceUnlock::NoCamera) {
@@ -306,41 +324,15 @@ int authenticateFace(pam_handle_t *pamh, const Config &config)
     if (code < 0) {
         code = FaceUnlock::Error;
     }
-    switch (code) {
-    case FaceUnlock::Recognized:
-        if (!config.boolean("core/no_confirmation", false)) {
-            say(pamh, std::string("Identified face as ") + user);
-        }
+    if (code == FaceUnlock::Recognized) {
+        if (!config.boolean("core/no_confirmation", false))
+            say(pamh, message(code, user));
         pam_syslog(pamh, LOG_INFO, "Login approved");
         return PAM_SUCCESS;
-    case FaceUnlock::NoModel:
-        say(pamh, "Failure, no face model known");
-        return PAM_AUTHINFO_UNAVAIL;
-    case FaceUnlock::LockedOut:
-        say(pamh, "Failure, too many attempts; use your password");
-        return PAM_AUTHINFO_UNAVAIL;
-    case FaceUnlock::NeedsPassword:
-        say(pamh, "Failure, use your password after a restart");
-        return PAM_AUTHINFO_UNAVAIL;
-    case FaceUnlock::Timeout:
-        say(pamh, "Failure, timeout reached");
-        break;
-    case FaceUnlock::TooDark:
-        say(pamh, "Failure, image too dark");
-        break;
-    case FaceUnlock::TooBright:
-        say(pamh, "Failure, image too bright");
-        break;
-    case FaceUnlock::TooClose:
-        say(pamh, "Failure, face too close to the camera");
-        break;
-    case FaceUnlock::NoCamera:
-        say(pamh, cameraMessage);
-        break;
-    default:
-        say(pamh, "Failure, general abort");
-        break;
     }
+    say(pamh, message(code, user));
+    if (standsAside(code))
+        return PAM_AUTHINFO_UNAVAIL;
     pam_syslog(pamh, LOG_NOTICE, "Face not recognized (code %d)", code);
     return PAM_AUTH_ERR;
 }

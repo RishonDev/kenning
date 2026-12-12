@@ -152,30 +152,9 @@ int list(const std::string &user, bool plain)
 // What the service's answer to a scan means; -1 when it couldn't be reached.
 std::string describe(int code, const std::string &user)
 {
-    switch (code) {
-    case Recognized:
-        return "Identified face as " + user;
-    case NoModel:
-        return "Failure, no face model known";
-    case Timeout:
-        return "Failure, timeout reached";
-    case TooDark:
-        return "Failure, image too dark";
-    case TooBright:
-        return "Failure, image too bright";
-    case TooClose:
-        return "Failure, face too close to the camera";
-    case LockedOut:
-        return "Failure, too many attempts; face unlock is locked for a few minutes";
-    case NoCamera:
-        return "Failure, camera not available (switched off, unplugged, in use, or none set up)";
-    case NeedsPassword:
-        return "Failure, sign in with your password once after a restart";
-    case -1:
+    if (code == -1)
         return std::string("Failure, the Kenning service isn't reachable at ") + socketPath;
-    default:
-        return "Failure, general abort";
-    }
+    return scanMessage(code, user);
 }
 
 int testAsUser(const Config &config, const std::string &user)

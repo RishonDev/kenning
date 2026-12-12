@@ -43,6 +43,12 @@ inline constexpr const char *failuresPath = KENNING_RUNDIR "/failures";
 inline constexpr const char *fingerprintFailuresPath = KENNING_RUNDIR "/fingerprint-failures";
 inline constexpr const char *signedInPath = KENNING_RUNDIR "/signed-in";
 
+// video/certainty: lower is stricter. Above lenientCertainty lookalikes and photos get in.
+inline constexpr double defaultCertainty = 4.8;
+inline constexpr double lenientCertainty = 5.0;
+// video/max_face_width: about 25 cm from a laptop camera; closer faces are refused.
+inline constexpr double defaultMaxFaceWidth = 0.5;
+
 // Exit codes shared with Howdy's compare.py
 enum ExitCode {
     Recognized = 0,
@@ -59,6 +65,35 @@ enum ExitCode {
     NoReader = 19, // no fingerprint reader, or fprintd isn't installed (Kenning only)
     TooClose = 20, // the only faces seen were too close to the camera, as a photo held up to it is (Kenning only)
 };
+
+// A scan's result in one line, as the command line prints it. pam_kenning words a few its own way.
+inline std::string scanMessage(int code, const std::string &user = {})
+{
+    switch (code) {
+    case Recognized:
+        return "Identified face as " + user;
+    case NoModel:
+        return "Failure, no face model known";
+    case Timeout:
+        return "Failure, timeout reached";
+    case Aborted:
+        return "Failure, cancelled";
+    case TooDark:
+        return "Failure, image too dark";
+    case TooBright:
+        return "Failure, image too bright";
+    case TooClose:
+        return "Failure, face too close to the camera";
+    case LockedOut:
+        return "Failure, too many attempts; face unlock is locked for a few minutes";
+    case NoCamera:
+        return "Failure, camera not available (switched off, unplugged, in use, or none set up)";
+    case NeedsPassword:
+        return "Failure, sign in with your password once after a restart";
+    default:
+        return "Failure, general abort";
+    }
+}
 
 // config.ini values keyed "section/key"
 class Config
@@ -95,6 +130,16 @@ public:
         double value = fallback;
         const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
         return error == std::errc() ? value : fallback;
+    }
+
+    double certainty() const
+    {
+        return number("video/certainty", defaultCertainty);
+    }
+
+    double maxFaceWidth() const
+    {
+        return number("video/max_face_width", defaultMaxFaceWidth);
     }
 
     bool boolean(const std::string &key, bool fallback) const

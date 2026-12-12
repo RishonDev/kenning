@@ -23,9 +23,6 @@ KCM.SimpleKCM {
         position: Kirigami.InlineMessage.Position.Header
     }
 
-    // Above this the match is looser than the 4.8 default by enough to let lookalikes and photos in
-    readonly property real lenientCertainty: 5.0
-
 // "", "ok" or "fail"
     property string testResult: ""
     property string testMessage: ""
@@ -137,7 +134,7 @@ KCM.SimpleKCM {
         }
         HeaderMessage {
             type: Kirigami.MessageType.Warning
-            visible: settings["video/certainty"] > root.lenientCertainty
+            visible: settings["video/certainty"] > kcm.lenientCertainty
             text: i18n("The match threshold is lenient, so people who look like you, such as close relatives, or a photo of you may be recognized as you.")
             actions: Kirigami.Action {
                 text: i18nc("@action:button", "Adjust…")

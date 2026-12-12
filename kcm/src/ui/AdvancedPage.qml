@@ -16,8 +16,6 @@ KCM.SimpleKCM {
     title: i18nc("@title", "Recognition and Security")
 
     readonly property var settings: kcm.settings
-    // Above this the match is looser than the 4.8 default by enough to let lookalikes and photos in
-    readonly property real lenientCertainty: 5.0
 
     component HeaderMessage: Kirigami.InlineMessage {
         Layout.fillWidth: true
@@ -64,11 +62,11 @@ KCM.SimpleKCM {
                 text: i18nc("more lenient face matching", "Lenient")
             }
             Kirigami.ContextualHelpButton {
-                toolTipText: i18n("Currently %1. Lower values only accept closer matches; the default is 4.8.", certainty.value.toFixed(1))
+                toolTipText: i18n("Currently %1. Lower values only accept closer matches; the default is %2.", certainty.value.toFixed(1), kcm.defaultCertainty.toFixed(1))
             }
         }
         RowLayout {
-            visible: certainty.value > page.lenientCertainty
+            visible: certainty.value > kcm.lenientCertainty
             spacing: Kirigami.Units.smallSpacing
             Layout.maximumWidth: Kirigami.Units.gridUnit * 20
             Kirigami.Icon {

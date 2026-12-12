@@ -4,6 +4,8 @@
 */
 #pragma once
 
+#include "config.h"
+
 #include <KQuickConfigModule>
 
 #include <QVariantList>
@@ -37,6 +39,8 @@ class FaceUnlockKcm : public KQuickConfigModule
     // The camera face unlock was set up with is switched off or unplugged
     Q_PROPERTY(bool cameraAway READ cameraAway NOTIFY settingsChanged)
     Q_PROPERTY(bool engineInstalled READ engineInstalled CONSTANT)
+    Q_PROPERTY(double defaultCertainty READ defaultCertainty CONSTANT)
+    Q_PROPERTY(double lenientCertainty READ lenientCertainty CONSTANT)
     Q_PROPERTY(bool lockScreenPatched READ lockScreenPatched CONSTANT)
     Q_PROPERTY(bool loginScreenSupported READ loginScreenSupported CONSTANT)
     // fprintd has a reader, and a fingerprint of this user
@@ -59,6 +63,14 @@ public:
     bool colourCamera() const;
     bool cameraAway() const;
     bool engineInstalled() const;
+    static double defaultCertainty()
+    {
+        return FaceUnlock::defaultCertainty;
+    }
+    static double lenientCertainty()
+    {
+        return FaceUnlock::lenientCertainty;
+    }
     bool lockScreenPatched() const;
     bool loginScreenSupported() const;
     bool fingerprintReader() const;

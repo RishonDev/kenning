@@ -20,8 +20,6 @@ namespace FaceUnlock
 // Lower is closer, as in Howdy: (1 - cosine) * 10, so SFace's recommended 0.363 is 6.37.
 double matchScore(double cosine);
 constexpr double noMatchScore = 99;
-// video/max_face_width: about 25 cm from a laptop camera; closer faces are refused.
-constexpr double defaultMaxFaceWidth = 0.5;
 
 struct ScanStats {
     double cameraMs = 0;
