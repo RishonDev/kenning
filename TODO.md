@@ -28,9 +28,9 @@
   unlock hasn't been used for that long, as after a restart. No image data
   involved.
 - **Fedora login screen (#9), what's left.** The rebuilt `plasma-login-manager`,
-  the SELinux rule and the CI test are merged and ship in 1.2. Still to do:
+  the SELinux rule and the CI test are merged and ship in 1.2. Face unlock on the
+  login screen works on the Fedora 45 laptop with SELinux enforcing (2026-12-12).
+  Still to do:
   - rebuild it automatically when Fedora updates theirs (COPR; `.copr/Makefile`
     is there, the COPR project isn't set up), or users get the stock login screen
-    back on the next Fedora update;
-  - confirm on the Fedora laptop, with SELinux enforcing, that face unlock works
-    on the login screen with the 1.2 packages, then close #9.
+    back on the next Fedora update.
