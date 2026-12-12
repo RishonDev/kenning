@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: CC0-1.0
 
 Name:           kenning
-Version:        1.1.0
+Version:        1.2.0
 Release:        1%{?dist}
 Summary:        Face unlock for KDE Plasma
 License:        GPL-2.0-or-later AND LGPL-2.0-or-later AND MIT AND Apache-2.0
@@ -145,6 +145,15 @@ python3 -I /usr/lib/kenning/kenning-lockscreen.py || :
 %{_datadir}/applications/kcm_kenning.desktop
 
 %changelog
+* Sat Dec 12 2026 Rishon Jonathan R <mithicalaviator85@gmail.com> - 1.2.0-1
+- Fingerprint and face fall back to each other, then the password, on the lock screen, login screen and administrator dialog
+- Lock screen patch for Plasma 6.8.4; Plasma Login Manager 6.8.4 on Arch
+- Fedora: face unlock on the login screen
+- Faces too close to the camera are refused (video/max_face_width), and the default match threshold is stricter, 4.8 instead of 6.0
+- The settings page warns when the threshold is above 5.0
+- Service: tighter sandbox, finds the asker's session through a pidfd, and an asker that has exited isn't treated as at the computer
+- kenning -v and --version print the version
+
 * Thu Dec 03 2026 Rishon Jonathan R <mithicalaviator85@gmail.com> - 1.1.0-1
 - Fingerprint unlock through fprintd: a lock screen method, a sign-in button and sudo
 - Kenning's own administrator dialog offers Face and Fingerprint, and falls back to Plasma's when switched off
