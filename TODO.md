@@ -1,19 +1,8 @@
 # To do
 
-- **Printed photo on an IR camera.** On the Fedora 45 laptop a printed photo held
-  close to the camera measures under the too-close limit (`video/max_face_width =
-  0.5`), so that check doesn't catch it. Earlier tries at strictness 4.8 had it get
-  in now and then, but those may have had the owner in view too: the best face in
-  the picture counts, so they could have matched the owner. At normal distance,
-  with the photo alone in view in a lit room (2026-12-12), about half the tests
-  found no usable face (score 99), the rest scored above 4.8, and none got in.
-  Next: repeat the close-up with nobody else in view. If it still gets in, measure
-  how wide the photo and a real face read across tries, and whether IR brightness
-  against face size tells them apart (a real face at that size is further from the
-  IR light than a close photo). Until then what bounds it is a lockout after
-  failed faces alone (`max_password_failures = 0`), which isn't the default yet.
-- **Liveness check on IR cameras (2.0).** Reverses the 2026-10-31 roadmap decision,
-  whose premise ("IR already rejects prints") the photo above disproved. Blink and
+- **Liveness check on IR cameras (2.0).** Revisits the 2026-10-31 roadmap decision
+  ("IR already rejects prints"). Printed photos didn't get in on the Fedora laptop at
+  the 4.8 default (2026-12-12), so this is a second line of defence, not a fix. Blink and
   head turn stay out, for the reasons in ROADMAP.md. Two passive checks, using the
   frames with the emitter on and off:
   - the emitter's reflection in each eye, present only in the lit frames;
