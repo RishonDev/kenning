@@ -52,6 +52,11 @@ double bestScoreAgainst(const Pipeline &pipeline, const cv::Mat &feature, const 
 }
 }
 
+bool tooClose(const cv::Mat &face, int pictureWidth, double maxWidth)
+{
+    return maxWidth > 0 && pictureWidth > 0 && face.at<float>(0, YuNet::width) > maxWidth * pictureWidth;
+}
+
 double matchScore(double cosine)
 {
     return (1.0 - cosine) * 10.0;
@@ -61,7 +66,7 @@ ScanResult compare(const Config &config, const std::string &user, const std::fun
 {
     const std::vector<FaceModel> models = loadModels(user);
     if (!hasEncodings(models)) {
-        return {.code = NoModel, .message = "Failure, no face model known"};
+        return {.code = NoModel, .message = scanMessage(NoModel)};
     }
 
     const auto scanStart = Clock::now();
@@ -71,14 +76,15 @@ ScanResult compare(const Config &config, const std::string &user, const std::fun
     }
 
     ScanStats stats{.cameraMs = pipeline.cameraMs(), .networksMs = pipeline.networksMs()};
-    const double certainty = config.number("video/certainty", 6.0);
+    const double certainty = config.certainty();
+    const double maxFaceWidth = config.maxFaceWidth();
     const auto deadline = Clock::now() + std::chrono::duration<double>(config.number("video/timeout", 4));
     double best = noMatchScore;
     int blackFrames = 0;
 
     while (Clock::now() < deadline) {
         if (cancelled && cancelled()) {
-            return {.code = Aborted, .bestScore = best, .message = "Failure, cancelled", .stats = stats};
+            return {.code = Aborted, .bestScore = best, .message = scanMessage(Aborted), .stats = stats};
         }
         cv::Mat image;
         const Pipeline::Frame frame = pipeline.read(image);
@@ -95,11 +101,18 @@ ScanResult compare(const Config &config, const std::string &user, const std::fun
         stats.darkFrames += frame == Pipeline::Frame::Dark ? 1 : 0;
         stats.brightFrames += frame == Pipeline::Frame::WashedOut ? 1 : 0;
         bool sawFace = false;
+        bool sawCloseFace = false;
         for (const cv::Mat &view : pipeline.orientations(image)) {
             auto start = Clock::now();
             const cv::Mat faces = pipeline.detectFaces(view);
             stats.detectMs += millisecondsSince(start);
             for (int row = 0; row < faces.rows; ++row) {
+                stats.widestFace = std::max(stats.widestFace, double(faces.at<float>(row, YuNet::width)) / view.cols);
+                if (tooClose(faces.row(row), view.cols, maxFaceWidth)) {
+                    // Not compared at all, so it isn't counted as a face that wasn't the user's.
+                    sawCloseFace = true;
+                    continue;
+                }
                 sawFace = true;
                 stats.bestDetection = std::max(stats.bestDetection, double(faces.at<float>(row, YuNet::confidence)));
                 start = Clock::now();
@@ -115,6 +128,8 @@ ScanResult compare(const Config &config, const std::string &user, const std::fun
         }
         if (sawFace) {
             ++stats.faceFrames;
+        } else if (sawCloseFace) {
+            ++stats.closeFrames;
         }
     }
 
@@ -123,15 +138,18 @@ ScanResult compare(const Config &config, const std::string &user, const std::fun
         return {.code = NoCamera, .bestScore = best, .message = noFramesFailure, .stats = stats};
     }
     const int litFrames = stats.frames - blackFrames;
+    if (stats.faceFrames == 0 && stats.closeFrames > 0) {
+        stats.darkFrames += blackFrames;
+        return {.code = TooClose, .bestScore = best, .message = scanMessage(TooClose), .stats = stats};
+    }
     if (stats.faceFrames == 0) {
         if (const auto failure = lightingFailure(stats.darkFrames, stats.brightFrames, litFrames, pipeline.colour())) {
-            const char *message = *failure == TooBright ? "Failure, image too bright" : "Failure, image too dark";
             stats.darkFrames += blackFrames;
-            return {.code = *failure, .bestScore = best, .message = message, .stats = stats};
+            return {.code = *failure, .bestScore = best, .message = scanMessage(*failure), .stats = stats};
         }
     }
     stats.darkFrames += blackFrames;
-    return {.code = Timeout, .bestScore = best, .message = "Failure, timeout reached", .stats = stats};
+    return {.code = Timeout, .bestScore = best, .message = scanMessage(Timeout), .stats = stats};
 }
 
 std::vector<std::string> scanReport(const ScanResult &result, const Config &config)
@@ -143,8 +161,9 @@ std::vector<std::string> scanReport(const ScanResult &result, const Config &conf
         (line << ... << parts);
         lines.push_back(line.str());
     };
-    add("  best score       ", result.bestScore, " (needs ", config.number("video/certainty", 6.0), " or lower)");
+    add("  best score       ", result.bestScore, " (needs ", config.certainty(), " or lower)");
     add("  frames           ", stats.frames, " read, ", stats.darkFrames, " too dark, ", stats.brightFrames, " too bright, ", stats.faceFrames, " with a face");
+    add("  frames too close ", stats.closeFrames, " (widest face ", stats.widestFace, " of the picture's width, allowed ", config.maxFaceWidth(), ")");
     add("  face confidence  ", stats.bestDetection, " (detector keeps ", config.number("video/detection_threshold", 0.8), " or higher)");
     add("  camera open      ", stats.cameraMs, " ms");
     add("  networks load    ", stats.networksMs, " ms");
@@ -218,6 +237,7 @@ struct StepProgress {
     int captured = 0;
     int sightings = 0;
     bool hinted = false;
+    bool hintedClose = false;
     HeadPose poseSum;
     bool sawTooFar = false;
     bool sawDrifting = false;
@@ -241,8 +261,13 @@ std::string skippedMessage(const StepProgress &progress)
 class Enrolment
 {
 public:
-    Enrolment(Pipeline &pipeline, std::vector<cv::Mat> &encodings, const ProgressCallback &progress, const std::function<bool()> &cancelled)
+    Enrolment(Pipeline &pipeline,
+              double maxFaceWidth,
+              std::vector<cv::Mat> &encodings,
+              const ProgressCallback &progress,
+              const std::function<bool()> &cancelled)
         : m_pipeline(pipeline)
+        , m_maxFaceWidth(maxFaceWidth)
         , m_encodings(encodings)
         , m_progress(progress)
         , m_cancelled(cancelled)
@@ -258,7 +283,7 @@ public:
         while (progress.captured < budget.wanted && Clock::now() < deadline && !outOfFrames(step)) {
             if (m_cancelled && m_cancelled()) {
                 m_encodings.clear();
-                return ScanResult{.code = Aborted, .message = "Failure, cancelled"};
+                return ScanResult{.code = Aborted, .message = scanMessage(Aborted)};
             }
             cv::Mat image;
             const Pipeline::Frame frame = m_pipeline.read(image);
@@ -278,6 +303,15 @@ public:
                 if (faces.rows > 1) {
                     m_encodings.clear();
                     return ScanResult{.code = Aborted, .message = "Multiple faces detected, aborting"};
+                }
+                if (faces.rows == 1 && tooClose(faces.row(0), view.cols, m_maxFaceWidth)) {
+                    // Enrolled this close, a face would never be recognized from where people sit.
+                    ++m_closeFrames;
+                    if (!progress.hintedClose) {
+                        m_progress("Hint: move back a little from the camera");
+                        progress.hintedClose = true;
+                    }
+                    break;
                 }
                 if (faces.rows == 1) {
                     sawFace = true;
@@ -309,6 +343,9 @@ public:
             return {.code = *failure,
                     .message = *failure == TooBright ? "All frames were too bright, move out of direct sunlight or away from a bright lamp"
                                                      : "All frames were too dark, please check dark_threshold in config"};
+        }
+        if (m_closeFrames > 0) {
+            return {.code = TooClose, .message = "Face too close to the camera, move back a little"};
         }
         return {.code = Aborted, .message = "No face detected, aborting"};
     }
@@ -380,6 +417,7 @@ private:
     }
 
     Pipeline &m_pipeline;
+    double m_maxFaceWidth;
     std::vector<cv::Mat> &m_encodings;
     const ProgressCallback &m_progress;
     const std::function<bool()> &m_cancelled;
@@ -387,6 +425,7 @@ private:
     int m_litFrames = 0;
     int m_darkFrames = 0;
     int m_brightFrames = 0;
+    int m_closeFrames = 0;
     HeadPose m_straight;
     double m_previousTurn = 0;
 };
@@ -398,7 +437,7 @@ ScanResult enroll(const Config &config, std::vector<cv::Mat> &encodings, const P
     if (!pipeline.ready()) {
         return {.code = NoCamera, .message = cameraFailure};
     }
-    Enrolment enrolment(pipeline, encodings, progress, cancelled);
+    Enrolment enrolment(pipeline, config.maxFaceWidth(), encodings, progress, cancelled);
     for (const EnrolmentStep &step : enrolmentSteps) {
         if (step.kind != StepKind::LookStraight && encodings.empty()) {
             break;

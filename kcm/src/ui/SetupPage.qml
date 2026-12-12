@@ -113,13 +113,6 @@ KCM.SimpleKCM {
             return kcm.colourCamera ? i18n("The camera only saw black frames. Is it covered or switched off?")
                                     : i18n("The camera only saw black frames. Is the IR emitter working?");
         }
-        if (line.includes("too dark")) {
-            return i18n("It's too dark for the camera to see you. Is it covered? Otherwise, light your face from the front.");
-        }
-        if (line.includes("too bright")) {
-            return kcm.colourCamera ? i18n("It's too bright for the camera to see you. Light your face from the front, with no bright window behind you.")
-                                    : i18n("It's too bright for the camera to see you. Move out of direct sunlight or away from a bright lamp.");
-        }
         if (line.includes("No face detected")) {
             return kcm.colourCamera ? i18n("No face was found. Make sure your face is lit from the front, not by a window behind you, and try again.")
                                     : i18n("No face was found. Look straight at the camera and try again.");
@@ -127,13 +120,22 @@ KCM.SimpleKCM {
         if (line.includes("Multiple faces")) {
             return i18n("More than one face was found. Make sure only you are in view.");
         }
-        if (line.includes("open camera") || line.includes("no frames")) {
-            return i18n("The camera couldn't be used. Is it switched off, unplugged or in use by another app?");
-        }
         if (line.includes("isn't reachable")) {
             return i18n("Kenning's service isn't running. Try again; if it keeps happening, restart the computer.");
         }
         return "";
+    }
+
+    // Why Set Up failed, from the service's exit code (config.h); "" for codes the line explains.
+    function reason(code) {
+        switch (code) {
+        case 13: return i18n("It's too dark for the camera to see you. Is it covered? Otherwise, light your face from the front.");
+        case 15: return kcm.colourCamera ? i18n("It's too bright for the camera to see you. Light your face from the front, with no bright window behind you.")
+                                         : i18n("It's too bright for the camera to see you. Move out of direct sunlight or away from a bright lamp.");
+        case 17: return i18n("The camera couldn't be used. Is it switched off, unplugged or in use by another app?");
+        case 20: return i18n("Your face was too close to the camera. Move back a little and try again.");
+        default: return "";
+        }
     }
 
     function defaultLabel() {
@@ -205,7 +207,7 @@ KCM.SimpleKCM {
                 page.speak(i18n("Done. You can unlock with your face now."));
             } else {
                 page.step = "failed";
-                page.detail = page.detail || page.friendly(message) || message;
+                page.detail = page.reason(exitCode) || page.detail || page.friendly(message) || message;
                 page.speak(i18n("That didn't work. %1", page.detail));
             }
         }

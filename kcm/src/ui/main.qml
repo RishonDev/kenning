@@ -23,9 +23,6 @@ KCM.SimpleKCM {
         position: Kirigami.InlineMessage.Position.Header
     }
 
-    // Above this the match is looser than SFace's recommended cosine of 0.363 (6.37)
-    readonly property real lenientCertainty: 6.4
-
 // "", "ok" or "fail"
     property string testResult: ""
     property string testMessage: ""
@@ -39,6 +36,7 @@ KCM.SimpleKCM {
                                          : i18n("The camera saw nothing. Is it covered?");
         case 15: return kcm.colourCamera ? i18n("The camera picture was too bright. Light your face from the front, with no bright window behind you.")
                                          : i18n("The camera picture was too bright. Move out of direct sunlight or away from a bright lamp.");
+        case 20: return i18n("Your face was too close to the camera. Sit where you usually do and try again.");
         case 14: return i18n("Face unlock is paused for a few minutes after too many faces that weren't yours.");
         case 16: return i18n("Face unlock waits until you have signed in with your password once after a restart.");
         case 17: return i18n("The camera couldn't be used. Is it switched off, unplugged or in use by another app?");
@@ -136,8 +134,8 @@ KCM.SimpleKCM {
         }
         HeaderMessage {
             type: Kirigami.MessageType.Warning
-            visible: settings["video/certainty"] > root.lenientCertainty
-            text: i18n("The match threshold is lenient, so people who look like you, such as close relatives, may be recognized as you.")
+            visible: settings["video/certainty"] > kcm.lenientCertainty
+            text: i18n("The match threshold is lenient, so people who look like you, such as close relatives, or a photo of you may be recognized as you.")
             actions: Kirigami.Action {
                 text: i18nc("@action:button", "Adjust…")
                 onTriggered: kcm.push("AdvancedPage.qml")

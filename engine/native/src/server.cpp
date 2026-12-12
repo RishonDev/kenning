@@ -450,7 +450,7 @@ private:
                 if (result.code != Aborted) {
                     std::cerr << "kenning daemon: enrolment for " << user << ": " << result.message << std::endl;
                 }
-                return result.code == NoCamera ? NoCamera : Error;
+                return result.code;
             }
         } catch (const std::exception &error) {
             std::cerr << "kenning daemon: enrolment failed: " << error.what() << std::endl;

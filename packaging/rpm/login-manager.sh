@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Fedora's own Plasma Login Manager with Kenning's patch, as a source or binary package:
-#   packaging/rpm/login-manager.sh srpm | rpm <output dir>
+#   packaging/rpm/login-manager.sh srpm | rpm <output dir> [fedora release]
 #
 # It keeps Fedora's name and version, and adds ".kenning<version>" to the release. So it
 # replaces Fedora's package, and Fedora's next update replaces it: the login screen then
@@ -14,6 +14,7 @@ here=$(dirname "$(readlink -f "$0")")
 root=$(dirname "$(dirname "$here")")
 what=${1:-}
 out=${2:-}
+release=${3:-}
 [[ $what =~ ^(srpm|rpm)$ && -d $out ]] || { echo "usage: $0 srpm|rpm <output dir>" >&2; exit 1; }
 out=$(readlink -f "$out")
 
@@ -22,8 +23,9 @@ trap 'rm -rf "$work"' EXIT
 top=$work/rpmbuild
 mkdir -p "$top"/{SOURCES,SPECS}
 
-# Plain "dnf download --source" takes the newest, updates included.
-(cd "$work" && dnf download -q --source plasma-login-manager)
+# Plain "dnf download --source" takes the newest, updates included. A release takes that
+# Fedora's instead, as COPR does: one source package for all its Fedora releases.
+(cd "$work" && dnf download -q --source ${release:+--releasever="$release"} plasma-login-manager)
 rpm -i --define "_topdir $top" "$work"/plasma-login-manager-*.src.rpm 2> /dev/null
 spec=$top/SPECS/plasma-login-manager.spec
 version=$(awk '/^Version:/ { print $2 }' "$here/kenning.spec")

@@ -58,3 +58,36 @@ jobs:
               echo "::error::The patched login screen doesn't load"
               exit 1
           fi
+
+  # Fedora updates plasma-login-manager on its own schedule; without a rebuild, the next
+  # update puts the stock login screen back. Checked weekly, and rebuilt when the patch changes.
+  copr:
+    name: Copr rebuild
+    if: github.repository == 'RishonDev/kenning' && (github.event_name != 'push' || github.ref == 'refs/heads/master')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Rebuild when Fedora's package is newer than the Copr build
+        env:
+          WEBHOOK: ${{ secrets.COPR_WEBHOOK }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -o pipefail
+          if [[ -z $WEBHOOK ]]; then
+              echo "::notice::No COPR_WEBHOOK secret, skipping"
+              exit 0
+          fi
+          # "6.8.4-2.fc45" and "6.8.4-2.kenning1.2.0" both become "6.8.4-2"
+          base() { sed -E 's/^([^-]+-[0-9]+).*/\1/'; }
+          release=$(sed -n 's/^fedora := //p' .copr/Makefile)
+          fedora=$(docker run --rm "fedora:$release" dnf -q repoquery --latest-limit=1 --arch=x86_64 \
+              --qf '%{version}-%{release}\n' plasma-login-manager | base)
+          copr=$(curl -fsS 'https://copr.fedorainfracloud.org/api_3/package?ownername=rishondev&projectname=kenning&packagename=plasma-login-manager&with_latest_succeeded_build=true' |
+              jq -r '.builds.latest_succeeded.source_package.version // empty' | base)
+          echo "Fedora $release: ${fedora:-?}, Copr: ${copr:-none}"
+          [[ -n $fedora ]] || { echo "::error::Couldn't read Fedora's version"; exit 1; }
+          if [[ $EVENT == push || $fedora != "$copr" ]]; then
+              curl -fsS -X POST "$WEBHOOK" > /dev/null
+              echo "::notice::Copr rebuild started"
+          fi

@@ -32,7 +32,13 @@ struct ScanStats {
     int brightFrames = 0;
     int faceFrames = 0;
     double bestDetection = 0; // 0 to 1
+    int closeFrames = 0; // frames whose only faces were too close
+    double widestFace = 0; // share of the picture's width, 0 to 1
 };
+
+// A face filling more than maxWidth of the picture's width is closer than anyone sits; a photo
+// held up to the camera is. maxWidth 0 or less allows any size.
+bool tooClose(const cv::Mat &face, int pictureWidth, double maxWidth);
 
 struct ScanResult {
     ExitCode code = Error;

@@ -55,6 +55,7 @@ std::optional<Setting> engineSetting(const QString &id)
         {QStringLiteral("fingerprint/max_tries"), numberIn(1, 10)},
         {QStringLiteral("video/certainty"), numberIn(1, 10)},
         {QStringLiteral("video/timeout"), numberIn(1, 30)},
+        {QStringLiteral("video/max_face_width"), numberIn(0, 1)},
         {QStringLiteral("video/dark_threshold"), numberIn(0, 100)},
     };
     return findSetting(settings, id);

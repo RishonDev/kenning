@@ -71,6 +71,48 @@ else
     tail -15 /tmp/marker.log | sed 's/^/   /'
 fi
 
+# The scan animation must leave Sleep and the other buttons on a small laptop's screen. A
+# container can't sleep or shut down, which hides them, so they are shown by hand.
+cp "$lockscreen/LockScreenUi.qml" /tmp/patched.qml
+python3 -I - "$lockscreen/LockScreenUi.qml" << 'PY'
+import sys
+path = sys.argv[1]
+text = open(path).read()
+anchor = "            id: mainStack\n"
+assert text.count(anchor) == 1
+open(path, "w").write(text.replace(anchor, anchor + """
+            Timer {
+                interval: 1500
+                running: true
+                onTriggered: {
+                    lockScreenRoot.width = 1280;
+                    lockScreenRoot.height = 720;
+                    lockScreenRoot.uiVisible = true;
+                    Array.from(mainStack.currentItem.actionItems).slice(0, 3).forEach(item => item.visible = true);
+                    lockScreenUi.faceMessage = "Looking for you";
+                    lockScreenUi.faceState = 1;
+                }
+            }
+            Timer {
+                interval: 5000
+                running: true
+                onTriggered: {
+                    const buttons = Array.from(mainStack.currentItem.actionItems).filter(item => item.visible);
+                    const bottom = Math.max(...buttons.map(item => item.mapToItem(lockScreenRoot, 0, item.height).y));
+                    console.warn("kenning-buttons", lockScreenUi.faceState, buttons.length, Math.round(bottom), lockScreenRoot.height);
+                }
+            }
+"""))
+PY
+qml_problems /tmp/buttons.log > /dev/null
+cp /tmp/patched.qml "$lockscreen/LockScreenUi.qml"
+read -r _ state count bottom height < <(grep -o 'kenning-buttons .*' /tmp/buttons.log)
+if [[ ${state:-} == 1 && $count -gt 0 && $bottom -gt 0 && $bottom -le $height && $height == 720 ]]; then
+    result "buttons on screen during a scan" PASS "bottom at $bottom of $height"
+else
+    result "buttons on screen during a scan" FAIL "state ${state:-none}, ${count:-no} buttons, bottom at ${bottom:-?} of ${height:-?}"
+fi
+
 new=$(comm -13 /tmp/stock.txt /tmp/patched.txt)
 if [[ -z $new ]]; then
     result "patched lock screen loads" PASS "$(wc -l < /tmp/stock.txt) warnings, same as stock"

@@ -60,6 +60,8 @@ QString failureText(int code)
         return i18n("Too dark to see you");
     case FaceUnlock::TooBright:
         return i18n("Too bright to see you");
+    case FaceUnlock::TooClose:
+        return i18n("Too close. Move back from the camera.");
     case FaceUnlock::LockedOut:
         return i18n("Too many attempts. Use your password.");
     case FaceUnlock::NeedsPassword:

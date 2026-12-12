@@ -5,7 +5,7 @@
 
 pkgbase=kenning
 pkgname=(kenning plasma-login-manager-kenning)
-pkgver=1.1.0
+pkgver=1.2.0
 _plmver=6.8.4
 pkgrel=1
 arch=(x86_64 aarch64)

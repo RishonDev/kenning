@@ -1,3 +1,18 @@
+kenning (1.2.0-1) unstable; urgency=medium
+
+  * Fingerprint and face fall back to each other, then the password, on the
+    lock screen, login screen and administrator dialog
+  * Lock screen patch for Plasma 6.8.4; Plasma Login Manager 6.8.4 on Arch
+  * Fedora: face unlock on the login screen
+  * Faces too close to the camera are refused (video/max_face_width), and the
+    default match threshold is stricter, 4.8 instead of 6.0
+  * The settings page warns when the threshold is above 5.0
+  * Service: tighter sandbox, finds the asker's session through a pidfd, and
+    an asker that has exited isn't treated as at the computer
+  * kenning -v and --version print the version
+
+ -- Rishon Jonathan R <mithicalaviator85@gmail.com>  Sat, 12 Dec 2026 20:56:04 +0530
+
 kenning (1.1.0-1) unstable; urgency=medium
 
   * Fingerprint unlock through fprintd: a lock screen method, a sign-in
