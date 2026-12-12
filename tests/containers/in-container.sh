@@ -199,13 +199,18 @@ if gcc -o /tmp/pamharness /tmp/pamharness.c -lpam 2> /tmp/harness.log; then
     grep -q "Attempting" <<< "$out" && result "PAM: no face model, no scan" FAIL "$out" || result "PAM: no face model, no scan" PASS
 
     # Wrong typed passwords are reported to the service when PAM ends; face-only stacks and
-    # attempts without a typed password are not.
+    # attempts without a typed password are not. Like Plasma's lock screen, it sets a
+    # PAM_FAIL_DELAY function, which must get the application's own appdata_ptr (#10).
     cat > /tmp/pamtries.c <<'C'
 #include <security/pam_appl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 static const char *password;
+static int mine;
+static void fail_delay(int status, unsigned delay, void *d) {
+    printf("fail delay: %s\n", d == &mine ? "own appdata" : "wrong appdata");
+}
 static int conv(int n, const struct pam_message **msg, struct pam_response **resp, void *d) {
     *resp = calloc(n, sizeof(struct pam_response));
     for (int i = 0; i < n; i++)
@@ -213,8 +218,9 @@ static int conv(int n, const struct pam_message **msg, struct pam_response **res
     return PAM_SUCCESS;
 }
 int main(int argc, char **argv) { /* confdir service user password tries */
-    struct pam_conv c = {conv, NULL}; pam_handle_t *h; password = argv[4];
+    struct pam_conv c = {conv, &mine}; pam_handle_t *h; password = argv[4];
     if (pam_start_confdir(argv[2], argv[3], &c, argv[1], &h) != PAM_SUCCESS) return 2;
+    pam_set_item(h, PAM_FAIL_DELAY, (const void *)fail_delay);
     int r = PAM_AUTH_ERR;
     for (int i = 0; i < atoi(argv[5]) && r != PAM_SUCCESS; i++) r = pam_authenticate(h, 0);
     pam_end(h, r); return r == PAM_SUCCESS ? 0 : 1;
@@ -230,8 +236,16 @@ for line in open('/run/kenning/failures'):
     f = line.split()
     if f and f[0] == sys.argv[1]: print(len(f) - 1 - f.index('p')); break
 else: print(0)" "$(id -u kt)" 2>/dev/null || echo 0; }
-        /tmp/pamtries $T/pam kenning-password kt wrong 1
+        delays=$(/tmp/pamtries $T/pam kenning-password kt wrong 1)
         check "PAM: wrong password counted" 1 "$(passwords)"
+        delays+=$'\n'$(/tmp/pamtries $T/pam kenning-face kt '' 1)
+        if grep -q "wrong appdata" <<< "$delays"; then
+            result "PAM: fail delay gets the application's appdata (#10)" FAIL "$(sort <<< "$delays" | uniq -c | tr '\n' ' ')"
+        elif grep -q "own appdata" <<< "$delays"; then
+            result "PAM: fail delay gets the application's appdata (#10)" PASS
+        else
+            result "PAM: fail delay gets the application's appdata (#10)" FAIL "never called"
+        fi
         /tmp/pamtries $T/pam kenning-password kt wrong 3
         check "PAM: three tries on one handle (sudo) counted" 4 "$(passwords)"
         /tmp/pamtries $T/pam kenning-password kt right-password 1
