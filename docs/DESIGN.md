@@ -315,11 +315,11 @@ These are where review would help most.
 
 - **No liveness check.** On a webcam, a photo or video can get in. Blink and head-turn
   checks were tried and rejected; ROADMAP.md explains why.
-- **A photo held close to an IR camera** got in on one laptop (2026-12-12), even with a
-  stricter threshold than the default. Faces filling more than half the picture's width
-  (`video/max_face_width`, about 25 cm from a laptop camera) are now refused as too
-  close. That stops a photo held right up to the camera, not one sized to look like a
-  face at a normal distance; how often that one gets in hasn't been measured.
+- **A photo held close to an IR camera** got in on one laptop (2026-12-12). The default
+  threshold was tightened to 4.8, after which the photo mostly fails but now and then
+  still gets in. Faces filling more than half the picture's width
+  (`video/max_face_width`, about 25 cm from a laptop camera) are refused as too close,
+  but that photo measured under the limit, so the check doesn't stop it.
 - **Accuracy hasn't been measured** beyond the developer's laptop: false accepts and
   false rejects across people, cameras, glasses and lighting are unknown. The 4.8
   threshold (cosine similarity 0.52) is well stricter than the 0.363 in OpenCV's

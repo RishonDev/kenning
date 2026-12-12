@@ -94,10 +94,11 @@ webcam:
 - [x] Plug and play: install/upgrade drops pam_howdy lines once Howdy is gone,
       removal drops pam_kenning lines, and Set Up is offered at each login while there is a camera and no face model,
       until it's set up or the user chooses Don't Ask Again
-- [x] Too close: a photo held right up to an IR camera was recognized (2026-12-12).
+- [ ] Too close: a photo held close to an IR camera was recognized (2026-12-12).
       Faces wider than half the picture (`video/max_face_width = 0.5`) are skipped
       and the scan ends with "too close" (code 20); `sudo kenning test` shows the
-      widest face seen, to tune it. Left: measure real faces and photos at several
+      widest face seen, to tune it. The photo that got in measured under 0.5, so this
+      doesn't stop it; the 4.8 default makes it rare. Left: measure real faces and photos at several
       distances; the IR brightness of the face (it falls with distance) may tell a
       small photo held close from a face further away
 - [x] A "Try Face Again" button on the lock screen after face unlock fails

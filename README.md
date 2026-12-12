@@ -67,40 +67,40 @@ The first line installs `wget`, which downloads the package; many systems don't 
 ```sh
 sudo apt install wget
 cd ~/Downloads
-wget https://github.com/RishonDev/kenning/releases/download/v1.1.0/kenning_1.1.0-1_ubuntu26.04_amd64.deb
-sudo apt install ./kenning_1.1.0-1_ubuntu26.04_amd64.deb
+wget https://github.com/RishonDev/kenning/releases/download/v1.2.0/kenning_1.2.0-1_ubuntu26.04_amd64.deb
+sudo apt install ./kenning_1.2.0-1_ubuntu26.04_amd64.deb
 ```
 
 **Ubuntu or Kubuntu 26.10**
 ```sh
 sudo apt install wget
 cd ~/Downloads
-wget https://github.com/RishonDev/kenning/releases/download/v1.1.0/kenning_1.1.0-1_ubuntu26.10_amd64.deb
-sudo apt install ./kenning_1.1.0-1_ubuntu26.10_amd64.deb
+wget https://github.com/RishonDev/kenning/releases/download/v1.2.0/kenning_1.2.0-1_ubuntu26.10_amd64.deb
+sudo apt install ./kenning_1.2.0-1_ubuntu26.10_amd64.deb
 ```
 
 **Debian 13**
 ```sh
 sudo apt install wget
 cd ~/Downloads
-wget https://github.com/RishonDev/kenning/releases/download/v1.1.0/kenning_1.1.0-1_debian13_amd64.deb
-sudo apt install ./kenning_1.1.0-1_debian13_amd64.deb
+wget https://github.com/RishonDev/kenning/releases/download/v1.2.0/kenning_1.2.0-1_debian13_amd64.deb
+sudo apt install ./kenning_1.2.0-1_debian13_amd64.deb
 ```
 
 **Fedora 44**
 ```sh
 sudo dnf install wget
 cd ~/Downloads
-wget https://github.com/RishonDev/kenning/releases/download/v1.1.0/kenning-1.1.0-1.fc44.x86_64.rpm
-sudo dnf install ./kenning-1.1.0-1.fc44.x86_64.rpm
+wget https://github.com/RishonDev/kenning/releases/download/v1.2.0/kenning-1.2.0-1.fc44.x86_64.rpm
+sudo dnf install ./kenning-1.2.0-1.fc44.x86_64.rpm
 ```
 
 **Arch Linux**
 ```sh
 sudo pacman -S --needed wget
 cd ~/Downloads
-wget https://github.com/RishonDev/kenning/releases/download/v1.1.0/kenning-1.1.0-1-x86_64.pkg.tar.zst
-sudo pacman -U kenning-1.1.0-1-x86_64.pkg.tar.zst
+wget https://github.com/RishonDev/kenning/releases/download/v1.2.0/kenning-1.2.0-1-x86_64.pkg.tar.zst
+sudo pacman -U kenning-1.2.0-1-x86_64.pkg.tar.zst
 ```
 
 Almost every computer is **amd64** (Fedora calls it **x86_64**). Only on a laptop with an ARM processor, such as a Snapdragon, change `amd64` to `arm64` (Fedora: `x86_64` to `aarch64`) in the last two lines. Arch Linux packages are x86-64 only.
@@ -155,8 +155,8 @@ If the first line says **Plasma Login Manager**, also install Kenning's version 
 
 ```sh
 cd ~/Downloads
-wget https://github.com/RishonDev/kenning/releases/download/v1.1.0/plasma-login-manager-kenning-1.1.0-1-x86_64.pkg.tar.zst
-sudo pacman -U plasma-login-manager-kenning-1.1.0-1-x86_64.pkg.tar.zst
+wget https://github.com/RishonDev/kenning/releases/download/v1.2.0/plasma-login-manager-kenning-1.2.0-1-x86_64.pkg.tar.zst
+sudo pacman -U plasma-login-manager-kenning-1.2.0-1-x86_64.pkg.tar.zst
 ```
 
 **Fedora:** download the `plasma-login-manager` package for your Fedora version from the [releases page](https://github.com/RishonDev/kenning/releases) (from Kenning 1.2), then:
@@ -274,7 +274,7 @@ Kenning never connects to the network.
 
 Face unlock is a convenience, not a stronger lock than your password. Before you rely on it:
 
-- **An ordinary webcam can be fooled by a photo or video of you.** Kenning has no liveness check. An IR camera is much harder to fool, since a printed photo or a screen looks different in infrared, but Kenning isn't a certified biometric system: a printed photo held right up to an IR camera has fooled it. Faces closer than about 25 cm are now refused, which stops that photo but not one printed smaller and held a little further away.
+- **An ordinary webcam can be fooled by a photo or video of you.** Kenning has no liveness check. An IR camera is much harder to fool, since a printed photo or a screen looks different in infrared, but Kenning isn't a certified biometric system: a printed photo held close to an IR camera has fooled it. A stricter default makes that rare, but it can still happen.
 - **Fingerprints for administrator prompts and `sudo`** approve changes to the system, like the password does. Kenning only offers it in its own dialog or at a terminal, and only for the account signed in at the computer, but anyone who can put your finger on the reader can approve with it.
 - **People who look like you**, such as a twin or a close sibling, may be recognised as you. Moving **Match threshold** towards **Strict** helps (Face & Fingerprint settings › **Recognition and security: Configure…**).
 - **Your password always works**, and it is still what protects your data. Face unlock doesn't change disk encryption, and signing in with your face doesn't unlock KWallet, which still needs your password.
