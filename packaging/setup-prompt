@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Rishon Jonathan R
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# At the first login after startup, offers to set up face unlock when there is an IR camera
-# and no face model. Also switches on Plasma's Face and Fingerprint sign-in methods for users with
+# At login, offers to set up face unlock while there is a camera and no face model, until the
+# user sets it up or chooses not to be asked again. Also switches on Plasma's Face and Fingerprint sign-in methods for users with
 # a face model or a fingerprint, when Kenning provides them.
 
 import fcntl
@@ -21,11 +21,12 @@ FMTDESC = struct.Struct("=III32sII12x")
 VIDIOC_ENUM_FMT = 0xC0000000 | (FMTDESC.size << 16) | (ord("V") << 8) | 2
 CAPTURE = 1
 GREY = int.from_bytes(b"GREY", "little")
-MAX_UPTIME = 600
 
 
-def has_ir_camera() -> bool:
-    """An IR sensor is the capture device that offers only greyscale frames."""
+def find_camera() -> str | None:
+    """"infrared" for an IR sensor, the capture device that offers only greyscale frames;
+    "webcam" for any other camera; None without one."""
+    found = None
     for path in sorted(glob.glob("/dev/v4l/by-path/*-video-index0")):
         try:
             fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
@@ -43,8 +44,10 @@ def has_ir_camera() -> bool:
         finally:
             os.close(fd)
         if formats == {GREY}:
-            return True
-    return False
+            return "infrared"
+        if formats:
+            found = "webcam"
+    return found
 
 
 def ask_service(command: str, user: str) -> str | None:
@@ -130,6 +133,7 @@ def main() -> int:
     forget_stale_choices(state)
     enable_face_method()
     enable_fingerprint_method()
+    # Set Up was chosen, or Don't Ask Again, or a face model was there.
     marker = os.path.join(state, "setup-prompted")
     if os.path.exists(marker):
         return 0
@@ -144,25 +148,30 @@ def main() -> int:
     if enrolled:
         done()
         return 0
-    # Only right after the computer starts, like a welcome.
-    with open("/proc/uptime") as uptime:
-        if float(uptime.read().split()[0]) >= MAX_UPTIME:
-            return 0
-    if not has_ir_camera():
-        # Ask again on a later startup, in case an IR camera is plugged in.
+    camera = find_camera()
+    if camera is None:
+        # Ask at a later login, in case a camera is plugged in.
         return 0
 
+    # After the desktop has settled, and only if still needed: Set Up may have been done meanwhile.
     time.sleep(15)
-    done()
+    if has_face_model(getpass.getuser()) is not False:
+        return 0
+    body = ("This computer has an infrared camera that can recognize you on the login and lock screens."
+            if camera == "infrared" else
+            "Your camera can recognize you on the login and lock screens, though a photo of you may fool it.")
     result = subprocess.run(
         ["notify-send", "--app-name=Face & Fingerprint", "--icon=user-identity", "--action=setup=Set Up",
-         "Sign in with your face",
-         "This computer has an infrared camera that can recognize you on the login and lock screens."],
+         "--action=never=Don't Ask Again", "Sign in with your face", body],
         capture_output=True, text=True)
-    if result.stdout.strip() == "setup":
+    choice = result.stdout.strip()
+    if choice == "never":
+        done()
+    elif choice == "setup":
+        done()
         os.execvp("systemsettings", ["systemsettings", "kcm_kenning"])
+    # Closed or timed out: asked again at the next login.
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

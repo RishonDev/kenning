@@ -16,8 +16,8 @@ KCM.SimpleKCM {
     title: i18nc("@title", "Recognition and Security")
 
     readonly property var settings: kcm.settings
-    // Above this the match is looser than SFace's recommended cosine of 0.363 (6.37)
-    readonly property real lenientCertainty: 6.4
+    // Above this the match is looser than the 4.8 default by enough to let lookalikes and photos in
+    readonly property real lenientCertainty: 5.0
 
     component HeaderMessage: Kirigami.InlineMessage {
         Layout.fillWidth: true
@@ -27,11 +27,6 @@ KCM.SimpleKCM {
     header: ColumnLayout {
         spacing: 0
 
-        HeaderMessage {
-            type: Kirigami.MessageType.Warning
-            visible: certainty.value > page.lenientCertainty
-            text: i18n("A lenient threshold accepts looser matches, so people who look like you, such as close relatives, may be recognized as you.")
-        }
         HeaderMessage {
             type: Kirigami.MessageType.Warning
             visible: !settings["core/abort_if_ssh"]
@@ -69,7 +64,24 @@ KCM.SimpleKCM {
                 text: i18nc("more lenient face matching", "Lenient")
             }
             Kirigami.ContextualHelpButton {
-                toolTipText: i18n("Currently %1. Lower values only accept closer matches; around 6 suits most faces.", certainty.value.toFixed(1))
+                toolTipText: i18n("Currently %1. Lower values only accept closer matches; the default is 4.8.", certainty.value.toFixed(1))
+            }
+        }
+        RowLayout {
+            visible: certainty.value > page.lenientCertainty
+            spacing: Kirigami.Units.smallSpacing
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 20
+            Kirigami.Icon {
+                source: "dialog-warning"
+                Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                Layout.alignment: Qt.AlignTop
+            }
+            QQC2.Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                font: Kirigami.Theme.smallFont
+                text: i18n("Above 5.0, looser matches get in: people who look like you, such as close relatives, and photos of you.")
             }
         }
         QQC2.SpinBox {

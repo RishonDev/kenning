@@ -57,6 +57,7 @@ enum ExitCode {
     NoCamera = 17, // the camera is switched off, unplugged, in use, or none is set up (Kenning only)
     NotRecognized = 18, // a finger was read but wasn't the user's, as often as allowed (Kenning only)
     NoReader = 19, // no fingerprint reader, or fprintd isn't installed (Kenning only)
+    TooClose = 20, // the only faces seen were too close to the camera, as a photo held up to it is (Kenning only)
 };
 
 // config.ini values keyed "section/key"

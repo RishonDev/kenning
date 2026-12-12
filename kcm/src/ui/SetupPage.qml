@@ -120,6 +120,9 @@ KCM.SimpleKCM {
             return kcm.colourCamera ? i18n("It's too bright for the camera to see you. Light your face from the front, with no bright window behind you.")
                                     : i18n("It's too bright for the camera to see you. Move out of direct sunlight or away from a bright lamp.");
         }
+        if (line.includes("too close")) {
+            return i18n("Your face was too close to the camera. Move back a little and try again.");
+        }
         if (line.includes("No face detected")) {
             return kcm.colourCamera ? i18n("No face was found. Make sure your face is lit from the front, not by a window behind you, and try again.")
                                     : i18n("No face was found. Look straight at the camera and try again.");

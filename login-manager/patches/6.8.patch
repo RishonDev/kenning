@@ -368,7 +368,7 @@ index c327ea4..9a92040 100644
  Q_SIGNALS:
      void informationMessage(const QString &message);
 diff --git a/src/frontend/greeter/qml/GreeterState.qml b/src/frontend/greeter/qml/GreeterState.qml
-index f3233e1..f1c61c1 100644
+index f3233e1..94cf9dd 100644
 --- a/src/frontend/greeter/qml/GreeterState.qml
 +++ b/src/frontend/greeter/qml/GreeterState.qml
 @@ -18,6 +18,13 @@ Item {
@@ -491,7 +491,7 @@ index f3233e1..f1c61c1 100644
      }
  
      property var lastLoggedInSessions: {
-@@ -218,10 +301,67 @@ Item {
+@@ -218,10 +301,69 @@ Item {
              PlasmaLogin.StateConfig.lastLoggedInUser = greeterState.lastLoggedInUser;
              setLastLoggedInSessionForUser(greeterState.lastLoggedInUser, greeterState.lastLoggedInSession);
              PlasmaLogin.StateConfig.save();
@@ -546,6 +546,8 @@ index f3233e1..f1c61c1 100644
 +            } else if (greeterState.faceState === GreeterState.FaceState.Scanning && greeterState.isFaceMessage(message)) {
 +                if (/too (dark|bright)/.test(message)) {
 +                    greeterState.faceMessage = message.includes("too dark") ? i18nd("plasma_login", "Too dark to see you") : i18nd("plasma_login", "Too bright to see you");
++                } else if (message.includes("too close")) {
++                    greeterState.faceMessage = i18nd("plasma_login", "Too close. Move back from the camera.");
 +                } else if (message.includes("no face model")) {
 +                    greeterState.faceMessage = i18nd("plasma_login", "Face unlock isn't set up");
 +                } else if (message.includes("too many attempts")) {
@@ -644,10 +646,32 @@ index e222c88..8a001ed 100644
  
          // Login -> GreeterState
 diff --git a/src/frontend/greeter/qml/Main.qml b/src/frontend/greeter/qml/Main.qml
-index ae440c0..e8df6b1 100644
+index ae440c0..bb9f460 100644
 --- a/src/frontend/greeter/qml/Main.qml
 +++ b/src/frontend/greeter/qml/Main.qml
-@@ -372,15 +372,27 @@ Item {
+@@ -108,7 +108,20 @@ Item {
+             anchors.left: parent.left
+             anchors.right: parent.right
+ 
+-            height: root.height + Kirigami.Units.gridUnit * 3
++            // The scan animation must not push the buttons below the screen: the prompts end at its
++            // bottom, and if that is still too little room, the page's middle moves up. Not through y,
++            // which the wrong-password animation sets.
++            readonly property Item pagePrompts: currentItem?.userList
++                ? Array.from(currentItem.children).find(item => item !== currentItem.userList) ?? null : null
++            readonly property real pageOverflow: pagePrompts
++                ? Math.max(0, (root.height + Kirigami.Units.gridUnit * 3) / 2 + pagePrompts.implicitHeight
++                              + Kirigami.Units.largeSpacing * 2 - root.height) : 0
++            height: root.height + Kirigami.Units.gridUnit * 3 - 2 * pageOverflow
++            Binding {
++                target: mainStack.pagePrompts
++                property: "anchors.bottomMargin"
++                value: Kirigami.Units.gridUnit * 3 + Kirigami.Units.largeSpacing - 2 * mainStack.pageOverflow
++            }
+ 
+             hoverEnabled: true
+ 
+@@ -372,15 +385,27 @@ Item {
          // e.g. pam_u2f's "cue" asking the user to touch their key. Not auto-cleared
          // like "Login Failed" is: handleLoginRequest() clears it on the next attempt.
          function onInformationMessage(message) {
@@ -678,7 +702,7 @@ index ae440c0..e8df6b1 100644
  
              footer.enabled = true;
              mainStack.enabled = true;
-@@ -390,6 +402,11 @@ Item {
+@@ -390,6 +415,11 @@ Item {
          }
  
          function onLoginSucceeded() {

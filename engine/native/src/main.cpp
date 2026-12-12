@@ -162,6 +162,8 @@ std::string describe(int code, const std::string &user)
         return "Failure, image too dark";
     case TooBright:
         return "Failure, image too bright";
+    case TooClose:
+        return "Failure, face too close to the camera";
     case LockedOut:
         return "Failure, too many attempts; face unlock is locked for a few minutes";
     case NoCamera:

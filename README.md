@@ -274,7 +274,7 @@ Kenning never connects to the network.
 
 Face unlock is a convenience, not a stronger lock than your password. Before you rely on it:
 
-- **An ordinary webcam can be fooled by a photo or video of you.** Kenning has no liveness check. An IR camera is much harder to fool, since a printed photo or a screen looks different in infrared, but Kenning isn't a certified biometric system.
+- **An ordinary webcam can be fooled by a photo or video of you.** Kenning has no liveness check. An IR camera is much harder to fool, since a printed photo or a screen looks different in infrared, but Kenning isn't a certified biometric system: a printed photo held right up to an IR camera has fooled it. Faces closer than about 25 cm are now refused, which stops that photo but not one printed smaller and held a little further away.
 - **Fingerprints for administrator prompts and `sudo`** approve changes to the system, like the password does. Kenning only offers it in its own dialog or at a terminal, and only for the account signed in at the computer, but anyone who can put your finger on the reader can approve with it.
 - **People who look like you**, such as a twin or a close sibling, may be recognised as you. Moving **Match threshold** towards **Strict** helps (Face & Fingerprint settings › **Recognition and security: Configure…**).
 - **Your password always works**, and it is still what protects your data. Face unlock doesn't change disk encryption, and signing in with your face doesn't unlock KWallet, which still needs your password.

@@ -23,6 +23,7 @@ double millisecondsSince(Clock::time_point start);
 // Columns of a YuNet detection row: box, five landmarks, confidence.
 namespace YuNet
 {
+constexpr int width = 2;
 constexpr int rightEyeX = 4;
 constexpr int rightEyeY = 5;
 constexpr int leftEyeX = 6;

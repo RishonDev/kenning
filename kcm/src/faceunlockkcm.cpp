@@ -200,7 +200,7 @@ QVariantMap FaceUnlockKcm::defaultSettings()
         {QStringLiteral("core/abort_if_lid_closed"), true},
         {QStringLiteral("core/password_after_boot"), true},
         {QStringLiteral("core/allow_outside_session"), false},
-        {QStringLiteral("video/certainty"), 6.0},
+        {QStringLiteral("video/certainty"), 4.8},
         {QStringLiteral("video/timeout"), 4},
         {QStringLiteral("video/dark_threshold"), 60},
         {QStringLiteral("pam/login"), true},

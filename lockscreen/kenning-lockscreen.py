@@ -16,7 +16,7 @@ from pathlib import Path
 # VERSION changes whenever the edits do, so an older patch is redone from the saved original.
 MARKER = "kenning lock screen patch"
 LEGACY_MARKERS = ("lazysetup face unlock", "plasma-faceunlock lock screen patch")
-VERSION = "face unlock patch 21"
+VERSION = "face unlock patch 23"
 
 RESTORE = len(sys.argv) > 1 and sys.argv[1] == "--restore"
 if RESTORE:
@@ -270,6 +270,7 @@ UI_FUNCTION = ("""    property string pendingPassword
             faceRetryable = !msg.includes("too many attempts") && !msg.includes("no face model");
             faceMessage = msg.includes("too dark") ? i18nc("@info:status", "Too dark to see you")
                         : msg.includes("too bright") ? i18nc("@info:status", "Too bright to see you")
+                        : msg.includes("too close") ? i18nc("@info:status", "Too close. Move back from the camera.")
                         : msg.includes("camera") ? i18nc("@info:status", "The camera is off or in use")
                         : msg.includes("too many attempts") ? i18nc("@info:status", "Too many attempts. Use your password.")
                         : msg.includes("no face model") ? i18nc("@info:status", "Face unlock isn't set up")
@@ -677,11 +678,29 @@ _I18N_6_8 = 'i18ndc("plasma_shell_org.kde.plasma.desktop", "@info:status", '
 _I18N_6_3 = 'i18nd("plasma_shell_org.kde.plasma.desktop", '
 UI_FAILED_6_3 = (UI_FAILED[0].replace(_I18N_6_8, _I18N_6_3), UI_FAILED[1].replace(_I18N_6_8, _I18N_6_3))
 
+UI_FIT = ("""            height: lockScreenRoot.height + Kirigami.Units.gridUnit * 3
+""", """            // The scan animation must not push the buttons below the screen: the prompts end at its
+            // bottom, and if that is still too little room, the page's middle moves up. Not through y,
+            // which the wrong-password animation sets.
+            readonly property Item pagePrompts: currentItem?.userList
+                ? Array.from(currentItem.children).find(item => item !== currentItem.userList) ?? null : null
+            readonly property real pageOverflow: pagePrompts
+                ? Math.max(0, (lockScreenRoot.height + Kirigami.Units.gridUnit * 3) / 2 + pagePrompts.implicitHeight
+                              + Kirigami.Units.largeSpacing * 2 - lockScreenRoot.height) : 0
+            height: lockScreenRoot.height + Kirigami.Units.gridUnit * 3 - 2 * pageOverflow
+            Binding {
+                target: mainStack.pagePrompts
+                property: "anchors.bottomMargin"
+                value: Kirigami.Units.gridUnit * 3 + Kirigami.Units.largeSpacing - 2 * mainStack.pageOverflow
+            }
+""")
+
 _UI_BEFORE_6_8 = [UI_SUCCEEDED, UI_FUNCTION_BEFORE_6_8, UI_INFO, UI_WAKE, UI_KEYS, UI_PASSWORD_BEFORE_6_8,
-                  UI_PROMPT_BEFORE_6_8, UI_FALLBACK]
+                  UI_PROMPT_BEFORE_6_8, UI_FALLBACK, UI_FIT]
 
 _UI_6_8 = [UI_SUCCEEDED, UI_FUNCTION, UI_FAILED, UI_INFO, UI_INDICATOR, UI_INDICATOR_END, UI_WAKE, UI_KEYS, UI_PASSWORD,
-           UI_PROMPT, UI_FALLBACK, UI_METHOD, UI_METHOD_NAMES, UI_DEFUNCT, UI_FACE_SUCCEEDED, UI_FINGERPRINT_START]
+           UI_PROMPT, UI_FALLBACK, UI_METHOD, UI_METHOD_NAMES, UI_DEFUNCT, UI_FACE_SUCCEEDED, UI_FINGERPRINT_START,
+           UI_FIT]
 
 # Edit sets by Plasma version, newest first; the first whose edits all fit is used.
 EDIT_SETS = [

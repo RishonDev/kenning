@@ -66,14 +66,29 @@ private Q_SLOTS:
             .brightFrames = 13,
             .faceFrames = 29,
             .bestDetection = 0.875,
+            .closeFrames = 7,
+            .widestFace = 0.625,
         };
         const ScanResult result{.code = Timeout, .bestScore = 6.5, .message = "Failure, timeout reached", .stats = stats};
 
         const std::string text = joined(scanReport(result, Config("/nonexistent")));
 
-        for (const char *number : {"211.5", "48.25", "1043.5", "377.75", "91.125", "61", "17", "13", "29", "0.875"}) {
+        for (const char *number : {"211.5", "48.25", "1043.5", "377.75", "91.125", "61", "17", "13", "29", "0.875", "7", "0.625"}) {
             QVERIFY2(text.find(number) != std::string::npos, number);
         }
+    }
+
+    // A photo held up to the camera fills the picture; nobody sits that close.
+    void refusesFacesTooCloseToTheCamera()
+    {
+        cv::Mat face = cv::Mat::zeros(1, 15, CV_32F);
+        face.at<float>(0, 2) = 400; // box width in a 640 wide picture
+
+        QVERIFY(tooClose(face, 640, 0.5));
+        QVERIFY(!tooClose(face, 640, 0.7));
+        QVERIFY(!tooClose(face, 640, 0)); // turned off
+        face.at<float>(0, 2) = 200;
+        QVERIFY(!tooClose(face, 640, 0.5));
     }
 };
 

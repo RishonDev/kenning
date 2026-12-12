@@ -331,6 +331,9 @@ int authenticateFace(pam_handle_t *pamh, const Config &config)
     case FaceUnlock::TooBright:
         say(pamh, "Failure, image too bright");
         break;
+    case FaceUnlock::TooClose:
+        say(pamh, "Failure, face too close to the camera");
+        break;
     case FaceUnlock::NoCamera:
         say(pamh, cameraMessage);
         break;
