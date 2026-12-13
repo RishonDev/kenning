@@ -781,6 +781,47 @@ def restore() -> int:
     return 0
 
 
+def fit(current: dict[str, str]) -> tuple[str, dict[str, str], dict[str, str]] | None:
+    """The Plasma version the edits fit, the stock files and their patched text; None, after
+    saying why, to leave the lock screen as it is."""
+    stock = {}
+    for name, text in current.items():
+        if is_patched(text):
+            text = original(name)
+            if text is None:
+                print(f"kenning lock screen: {name} has an older patch and no saved original; reinstall the "
+                      "package that provides it to update it", file=sys.stderr)
+                return None
+        stock[name] = text
+    # All or nothing: a Plasma version no edit set fits keeps its stock lock screen.
+    fits = [(version, edits) for version, edits in EDIT_SETS
+            if all(stock[name].count(old) == 1 for name, file_edits in edits.items() for old, _ in file_edits)]
+    if not fits:
+        print("kenning lock screen: LockScreenUi.qml doesn't match a Plasma version this add-on supports "
+              "(6.3 or newer); leaving the lock screen stock", file=sys.stderr)
+        return None
+    version, edits = fits[0]
+    patched = {}
+    for name, file_edits in edits.items():
+        text = stock[name]
+        for old, new in file_edits:
+            if text.count(old) != 1:
+                print(f"kenning lock screen: {name} edits overlap for Plasma {version}; leaving the lock screen "
+                      "stock", file=sys.stderr)
+                return None
+            text = text.replace(old, new)
+        patched[name] = text
+    return version, stock, patched
+
+
+def copy_indicator() -> bool:
+    if not indicator.is_file():
+        print(f"kenning lock screen: {indicator} missing; leaving the lock screen stock", file=sys.stderr)
+        return False
+    shutil.copyfile(indicator, lockscreen / "FaceScanIndicator.qml")
+    return True
+
+
 def main() -> int:
     if not (lockscreen / "LockScreenUi.qml").is_file():
         print(f"kenning lock screen: no Plasma lock screen in {lockscreen}; nothing to do")
@@ -790,43 +831,12 @@ def main() -> int:
     current = {name: (lockscreen / name).read_text() for name in FILES}
     if all(VERSION in text for text in current.values()):
         print("kenning lock screen: already patched")
-        edits = None
-    else:
-        stock = {}
-        for name, text in current.items():
-            if is_patched(text):
-                text = original(name)
-                if text is None:
-                    print(f"kenning lock screen: {name} has an older patch and no saved original; reinstall the "
-                          "package that provides it to update it", file=sys.stderr)
-                    return 0
-            stock[name] = text
-        # All or nothing: a Plasma version no edit set fits keeps its stock lock screen.
-        fits = [(version, edits) for version, edits in EDIT_SETS
-                if all(stock[name].count(old) == 1 for name, file_edits in edits.items() for old, _ in file_edits)]
-        if not fits:
-            print("kenning lock screen: LockScreenUi.qml doesn't match a Plasma version this add-on supports "
-                  "(6.3 or newer); leaving the lock screen stock", file=sys.stderr)
-            return 0
-        version, edits = fits[0]
-        patched = {}
-        for name, file_edits in edits.items():
-            text = stock[name]
-            for old, new in file_edits:
-                if text.count(old) != 1:
-                    print(f"kenning lock screen: {name} edits overlap for Plasma {version}; leaving the lock screen "
-                          "stock", file=sys.stderr)
-                    return 0
-                text = text.replace(old, new)
-            patched[name] = text
-
-    if not indicator.is_file():
-        print(f"kenning lock screen: {indicator} missing; leaving the lock screen stock", file=sys.stderr)
+        copy_indicator()
         return 0
-    shutil.copyfile(indicator, lockscreen / "FaceScanIndicator.qml")
-
-    if edits is None:
+    result = fit(current)
+    if result is None or not copy_indicator():
         return 0
+    version, stock, patched = result
     ORIGINALS.mkdir(parents=True, exist_ok=True)
     for name, text in stock.items():
         (ORIGINALS / name).write_text(text)
@@ -834,7 +844,6 @@ def main() -> int:
         (lockscreen / name).write_text(text)
     print(f"kenning lock screen: patched {', '.join(patched)} (Plasma {version} lock screen)")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())
