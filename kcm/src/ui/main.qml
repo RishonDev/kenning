@@ -351,8 +351,8 @@ KCM.SimpleKCM {
             to: 120
             stepSize: 5
             value: settings["fingerprint/timeout"]
-            textFromValue: (value, locale) => i18ncp("seconds", "%1 second", "%1 seconds", value)
-            valueFromText: (text, locale) => parseInt(text)
+            textFromValue: value => i18ncp("seconds", "%1 second", "%1 seconds", value)
+            valueFromText: text => parseInt(text)
             onValueModified: kcm.setValue("fingerprint/timeout", value)
         }
         RowLayout {
@@ -443,8 +443,8 @@ KCM.SimpleKCM {
             to: 3000
             stepSize: 100
             value: settings["lock/unlockDelay"]
-            textFromValue: (value, locale) => i18nc("milliseconds", "%1 ms", value)
-            valueFromText: (text, locale) => parseInt(text)
+            textFromValue: value => i18nc("milliseconds", "%1 ms", value)
+            valueFromText: text => parseInt(text)
             onValueModified: kcm.setValue("lock/unlockDelay", value)
         }
 
@@ -469,8 +469,8 @@ KCM.SimpleKCM {
             to: 3000
             stepSize: 100
             value: settings["LoginScreen/WelcomePause"]
-            textFromValue: (value, locale) => i18nc("milliseconds", "%1 ms", value)
-            valueFromText: (text, locale) => parseInt(text)
+            textFromValue: value => i18nc("milliseconds", "%1 ms", value)
+            valueFromText: text => parseInt(text)
             onValueModified: kcm.setValue("LoginScreen/WelcomePause", value)
         }
 

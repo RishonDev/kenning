@@ -87,8 +87,8 @@ KCM.SimpleKCM {
             from: 1
             to: 30
             value: settings["video/timeout"]
-            textFromValue: (value, locale) => i18np("%1 second", "%1 seconds", value)
-            valueFromText: (text, locale) => parseInt(text)
+            textFromValue: value => i18np("%1 second", "%1 seconds", value)
+            valueFromText: text => parseInt(text)
             onValueModified: kcm.setValue("video/timeout", value)
         }
         RowLayout {
@@ -98,8 +98,8 @@ KCM.SimpleKCM {
                 from: 0
                 to: 100
                 value: settings["video/dark_threshold"]
-                textFromValue: (value, locale) => i18nc("percent", "%1%", value)
-                valueFromText: (text, locale) => parseInt(text)
+                textFromValue: value => i18nc("percent", "%1%", value)
+                valueFromText: text => parseInt(text)
                 onValueModified: kcm.setValue("video/dark_threshold", value)
             }
             Kirigami.ContextualHelpButton {

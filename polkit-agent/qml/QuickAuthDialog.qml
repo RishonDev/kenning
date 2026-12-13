@@ -112,9 +112,9 @@ Kirigami.AbstractApplicationWindow {
     // HACK: Window doesn't seem to automatically update height from binding, so manually set the height value
     readonly property real intendedWindowHeight: column.implicitHeight + column.anchors.topMargin + column.anchors.bottomMargin;
     onIntendedWindowHeightChanged: {
-        minimumHeight = intendedWindowHeight;
-        height = intendedWindowHeight;
-        maximumHeight = intendedWindowHeight
+        root.minimumHeight = root.intendedWindowHeight;
+        root.height = root.intendedWindowHeight;
+        root.maximumHeight = root.intendedWindowHeight
     }
 
     onActiveChanged: {
@@ -233,13 +233,14 @@ Kirigami.AbstractApplicationWindow {
                         model: root.methods
 
                         QQC2.Button {
+                            id: methodButton
                             required property string modelData
                             icon.name: root.methodIcon(modelData)
                             text: root.methodName(modelData)
                             checkable: true
                             checked: root.method === modelData
                             onClicked: {
-                                checked = Qt.binding(() => root.method === modelData);
+                                methodButton.checked = Qt.binding(() => root.method === modelData);
                                 if (root.method !== modelData) {
                                     root.methodSelected(modelData);
                                 }

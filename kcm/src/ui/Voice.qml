@@ -26,8 +26,8 @@ Item {
         id: tts
         engine: "speechd"
         onStateChanged: {
-            if (state === TextToSpeech.Error && engine === "speechd" && availableEngines().includes("flite")) {
-                engine = "flite";
+            if (tts.state === TextToSpeech.Error && tts.engine === "speechd" && tts.availableEngines().includes("flite")) {
+                tts.engine = "flite";
             }
         }
     }

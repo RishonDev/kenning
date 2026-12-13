@@ -87,7 +87,7 @@ Item {
         sourceComponent: root.theme ? root.theme.component : null
         // Compiled but failed to create its item: on to the next place.
         onStatusChanged: {
-            if (status === Loader.Error && root.theme) {
+            if (loader.status === Loader.Error && root.theme) {
                 root.attempt = root.theme.index + 1;
             }
         }
