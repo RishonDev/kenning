@@ -37,14 +37,14 @@ letter or digit.
 `main.qml` has an `Item` at its root. The host sets these properties and
 updates them as the scan progresses:
 
-| Property | Type | Meaning |
-|---|---|---|
-| `faceState` | int | 0 idle, 1 scanning, 2 recognized, 3 failed |
-| `message` | string | Text to show, e.g. "Looking for you…" or "Welcome, Rishon" |
-| `highlightColor` | color | Accent colour for scanning |
-| `successColor` | color | Colour for recognized |
-| `failureColor` | color | Colour for failed |
-| `textColor` | color | Colour for the message |
+| Property         | Type   | Meaning                                                    |
+|------------------|--------|------------------------------------------------------------|
+| `faceState`      | int    | 0 idle, 1 scanning, 2 recognized, 3 failed                 |
+| `message`        | string | Text to show, e.g. "Looking for you…" or "Welcome, Rishon" |
+| `highlightColor` | color  | Accent colour for scanning                                 |
+| `successColor`   | color  | Colour for recognized                                      |
+| `failureColor`   | color  | Colour for failed                                          |
+| `textColor`      | color  | Colour for the message                                     |
 
 Declare each of them as a `property` in your root item.
 

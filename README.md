@@ -189,11 +189,11 @@ If it says something else, such as **SDDM**, skip this. Face unlock still works 
 
 Your password keeps working throughout. To remove Kenning, run the line for your system in Konsole:
 
-| You have | Run |
-|---|---|
-| Ubuntu, Kubuntu or Debian | `sudo apt remove kenning` |
-| Fedora | `sudo dnf remove kenning`, and with the login screen also `sudo dnf copr remove rishondev/kenning && sudo dnf distro-sync plasma-login-manager` |
-| Arch Linux | `sudo pacman -R kenning` |
+| You have                  | Run                                                                                                                                             |
+|---------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
+| Ubuntu, Kubuntu or Debian | `sudo apt remove kenning`                                                                                                                       |
+| Fedora                    | `sudo dnf remove kenning`, and with the login screen also `sudo dnf copr remove rishondev/kenning && sudo dnf distro-sync plasma-login-manager` |
+| Arch Linux                | `sudo pacman -R kenning`                                                                                                                        |
 
 This also takes it off the lock screen and the sign-in prompts. To delete your saved face as well, do this first: open **System Settings › Face & Fingerprint**, press **Manage…** and remove each saved look.
 
@@ -287,11 +287,11 @@ Found a security problem? Please report it privately, as [SECURITY.md](SECURITY.
 
 ### Plasma versions
 
-| Plasma | Lock screen | Fingerprint |
-|---|---|---|
-| 6.8 and newer | Plasma's own Face sign-in method (PAM service `kde-face`, which Kenning provides) with the scan animation | Its own button (`kde-fingerprint`, which Kenning replaces), read only when chosen |
-| 6.3 to 6.7 | Face unlock before the password check, with the scan animation, unlocking without pressing Unlock | Plasma's own |
-| Older, or unknown | The stock lock screen; look at the camera, then press Unlock | Plasma's own |
+| Plasma            | Lock screen                                                                                               | Fingerprint                                                                       |
+|-------------------|-----------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| 6.8 and newer     | Plasma's own Face sign-in method (PAM service `kde-face`, which Kenning provides) with the scan animation | Its own button (`kde-fingerprint`, which Kenning replaces), read only when chosen |
+| 6.3 to 6.7        | Face unlock before the password check, with the scan animation, unlocking without pressing Unlock         | Plasma's own                                                                      |
+| Older, or unknown | The stock lock screen; look at the camera, then press Unlock                                              | Plasma's own                                                                      |
 
 Face unlock on the login screen needs Kenning's version of Plasma Login Manager, packaged for Arch Linux and Fedora so far.
 
@@ -305,11 +305,11 @@ Face unlock on the login screen needs Kenning's version of Plasma Login Manager,
 
 Everything comes from your distribution's repositories (OpenCV, Qt, KDE Frameworks), plus the two recognition networks from the [OpenCV Zoo](https://github.com/opencv/opencv_zoo): YuNet (`face_detection_yunet_2023mar.onnx`) and SFace (`face_recognition_sface_2021dec.onnx`). `makepkg` downloads them; elsewhere, put them in the repository root first.
 
-| Distribution | Build |
-|---|---|
-| Arch Linux | `gpg --import keys/pgp/*.asc && makepkg -si`, which also builds `plasma-login-manager-kenning` |
-| Debian, Ubuntu | `cp -r packaging/debian debian && dpkg-buildpackage -b -uc -us -jauto` |
-| Fedora | `rpmbuild -bb packaging/rpm/kenning.spec` |
+| Distribution   | Build                                                                                          |
+|----------------|------------------------------------------------------------------------------------------------|
+| Arch Linux     | `gpg --import keys/pgp/*.asc && makepkg -si`, which also builds `plasma-login-manager-kenning` |
+| Debian, Ubuntu | `cp -r packaging/debian debian && dpkg-buildpackage -b -uc -us -jauto`                         |
+| Fedora         | `rpmbuild -bb packaging/rpm/kenning.spec`                                                      |
 
 All three share one CMake install, and `tests/containers/` builds and tests them in containers.
 
@@ -340,16 +340,16 @@ CI runs the same build, tests and style check on every push, plus shellcheck and
 <details>
 <summary><b>Repository layout</b></summary>
 
-| Folder | What's in it |
-|---|---|
-| `engine/native/` | The `kenning` command (enrol, list, remove, test), the service (`kenning daemon`) and `pam_kenning.so` |
-| `autotests/` | Unit tests (QTest) for the engine, the service and the settings checks |
-| `kcm/` | The System Settings page, its KAuth helper (`src/auth`), the code they share (`src/common`) and the bundled themes |
-| `polkit-agent/` | Kenning's dialog for administrator prompts: Plasma's polkit-kde-agent-1, with Fingerprint and Face beside the password |
-| `lockscreen/` | The lock screen add-on, re-applied after Plasma updates and undone on removal |
-| `login-manager/` | Patches for Plasma Login Manager, one per version, and `apply.sh`, which picks the one that fits: scans as soon as the login screen appears |
-| `packaging/` | Arch, Debian and Fedora packaging, PAM tidying, and the first-login setup prompt |
-| `tests/containers/` | Package and lock screen tests in distribution containers |
+| Folder              | What's in it                                                                                                                                |
+|---------------------|---------------------------------------------------------------------------------------------------------------------------------------------|
+| `engine/native/`    | The `kenning` command (enrol, list, remove, test), the service (`kenning daemon`) and `pam_kenning.so`                                      |
+| `autotests/`        | Unit tests (QTest) for the engine, the service and the settings checks                                                                      |
+| `kcm/`              | The System Settings page, its KAuth helper (`src/auth`), the code they share (`src/common`) and the bundled themes                          |
+| `polkit-agent/`     | Kenning's dialog for administrator prompts: Plasma's polkit-kde-agent-1, with Fingerprint and Face beside the password                      |
+| `lockscreen/`       | The lock screen add-on, re-applied after Plasma updates and undone on removal                                                               |
+| `login-manager/`    | Patches for Plasma Login Manager, one per version, and `apply.sh`, which picks the one that fits: scans as soon as the login screen appears |
+| `packaging/`        | Arch, Debian and Fedora packaging, PAM tidying, and the first-login setup prompt                                                            |
+| `tests/containers/` | Package and lock screen tests in distribution containers                                                                                    |
 
 </details>
 

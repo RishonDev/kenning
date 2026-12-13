@@ -44,14 +44,14 @@ alone unlocks KWallet and disk encryption.
    (the user, finger or face → token)              fprintd (fingerprint reader)
 ```
 
-| Part | Runs as | Does |
-|---|---|---|
-| `pam_kenning.so` | whatever loads it (root for login, sudo; the user for the lock screen) | decides whether a scan is allowed here, asks the service, maps its answer to a PAM result |
-| `kenning daemon` | the `kenning` system user, socket-activated | owns the camera and the face models, runs detection, recognition and Set Up's capture, asks fprintd for fingers, keeps the rate limits and the polkit tokens |
-| settings helper | root, through KAuth/polkit | writes `/etc/kenning/config.ini`, adds or removes `pam_kenning.so` in `/etc/pam.d`, asks the service for Set Up, installs themes |
-| Kenning's polkit dialog | the user, under their service manager | Plasma's polkit-kde-agent-1 with Fingerprint and Face beside the password; passes a token from the service to `pam_kenning.so grant` |
-| System Settings page | the user | the interface; never touches face data itself |
-| lock screen add-on, login manager patch | Plasma's own processes | show the scan; they read PAM messages, they don't decide anything |
+| Part                                    | Runs as                                                                | Does                                                                                                                                                         |
+|-----------------------------------------|------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `pam_kenning.so`                        | whatever loads it (root for login, sudo; the user for the lock screen) | decides whether a scan is allowed here, asks the service, maps its answer to a PAM result                                                                    |
+| `kenning daemon`                        | the `kenning` system user, socket-activated                            | owns the camera and the face models, runs detection, recognition and Set Up's capture, asks fprintd for fingers, keeps the rate limits and the polkit tokens |
+| settings helper                         | root, through KAuth/polkit                                             | writes `/etc/kenning/config.ini`, adds or removes `pam_kenning.so` in `/etc/pam.d`, asks the service for Set Up, installs themes                             |
+| Kenning's polkit dialog                 | the user, under their service manager                                  | Plasma's polkit-kde-agent-1 with Fingerprint and Face beside the password; passes a token from the service to `pam_kenning.so grant`                         |
+| System Settings page                    | the user                                                               | the interface; never touches face data itself                                                                                                                |
+| lock screen add-on, login manager patch | Plasma's own processes                                                 | show the scan; they read PAM messages, they don't decide anything                                                                                            |
 
 **Why a service:** OpenCV (image decoding, neural networks) never loads into programs
 that authenticate, such as `sudo` or the login manager, and the face models can belong
@@ -354,21 +354,21 @@ These are where review would help most.
 
 ## Code map
 
-| Where | What |
-|---|---|
-| `engine/native/src/pam_kenning.cpp` | the PAM module and the "at the computer" rule |
-| `engine/native/src/lid.h` | the closed-lid check, shared by the PAM module and the dialog |
-| `engine/native/src/service.h` | the socket protocol |
-| `engine/native/src/daemon.cpp` | the service's socket: connections, request deadline |
-| `engine/native/src/server.cpp` | the service's answers: who may ask, after a restart, rate limit |
+| Where                                               | What                                                                              |
+|-----------------------------------------------------|-----------------------------------------------------------------------------------|
+| `engine/native/src/pam_kenning.cpp`                 | the PAM module and the "at the computer" rule                                     |
+| `engine/native/src/lid.h`                           | the closed-lid check, shared by the PAM module and the dialog                     |
+| `engine/native/src/service.h`                       | the socket protocol                                                               |
+| `engine/native/src/daemon.cpp`                      | the service's socket: connections, request deadline                               |
+| `engine/native/src/server.cpp`                      | the service's answers: who may ask, after a restart, rate limit                   |
 | `autotests/servertest.cpp`, `autotests/clitest.cpp` | the service's answers and the `kenning` command, with paths inside the build tree |
-| `engine/native/src/engine.cpp`, `pipeline.cpp` | camera, detection, recognition |
-| `engine/native/src/fingerprint.cpp` | fingerprints through fprintd |
-| `engine/native/src/grants.h` | polkit tokens |
-| `engine/native/polkit/` | the rule that lets the service ask fprintd |
-| `polkit-agent/` | Kenning's polkit dialog |
-| `engine/native/systemd/` | the service's sandbox |
-| `kcm/src/auth/` | the root helper and its polkit actions |
-| `kcm/src/common/settingsschema.cpp` | accepted settings and their ranges |
-| `packaging/pam-tidy` | how `pam_kenning.so` is added to and removed from PAM files |
-| `ROADMAP.md` | decisions with their measurements |
+| `engine/native/src/engine.cpp`, `pipeline.cpp`      | camera, detection, recognition                                                    |
+| `engine/native/src/fingerprint.cpp`                 | fingerprints through fprintd                                                      |
+| `engine/native/src/grants.h`                        | polkit tokens                                                                     |
+| `engine/native/polkit/`                             | the rule that lets the service ask fprintd                                        |
+| `polkit-agent/`                                     | Kenning's polkit dialog                                                           |
+| `engine/native/systemd/`                            | the service's sandbox                                                             |
+| `kcm/src/auth/`                                     | the root helper and its polkit actions                                            |
+| `kcm/src/common/settingsschema.cpp`                 | accepted settings and their ranges                                                |
+| `packaging/pam-tidy`                                | how `pam_kenning.so` is added to and removed from PAM files                       |
+| `ROADMAP.md`                                        | decisions with their measurements                                                 |
